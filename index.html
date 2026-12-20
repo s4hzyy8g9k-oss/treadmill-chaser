@@ -1,0 +1,1314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1024, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Treadmill Chaser</title>
+<style>
+  :root{
+    /* DARK (default) */
+    --bg:#0b0e14; --bg-canvas:linear-gradient(170deg,#0d1119 0%,#080b12 60%,#0a0d15 100%);
+    --panel:#141923; --panel2:#1b2330; --line:#232b38; --line2:#39465c; --avatar-bg:#d1d5db;
+    --txt:#f8fafc; --dim:#8a94a6; --accent:#3b82f6; --accentbg:#1e2b45;
+    --chip-active-fill:#1b2a46; --chip-active-border:#3b82f6;  /* solid (not rgba-in-gradient: Chrome-83 drops the alpha -> bright-blue glitch) */
+    --on:#22c55e; --warn:#f59e0b;
+    --metric-bar:linear-gradient(180deg,#0f141d,#0b0e15); --metric-val:#f8fafc; --metric-val-active:#ffffff;
+    --unit:#8a94a6; --card-shadow:none; --track-groove:rgba(255,255,255,.08); --track-infield:#0e121a;
+    --track-surface:#272c35; --lane:rgba(255,255,255,.12); --dpad-ring:#1b2330; --dpad-div:rgba(0,0,0,.34); --dpad-hub:#222b39;
+    --dpad-groove:rgba(0,0,0,.5); --dpad-groove-hi:rgba(255,255,255,.20);
+    --tgl-track:#0b0e14; --tgl-border:#232b38; --tgl-active:#2a3342; --tgl-active-txt:#f8fafc; --tgl-inactive-txt:#64748b;
+    --tgl-active-border:#3d4a5e; --tgl-active-shadow:0 1px 3px rgba(0,0,0,.4);
+    --dpad-ico:#cfd6e4; --app-tile:#141923; --app-tile-border:#232b38; --app-lbl:#b9c2d1;
+  }
+  html[data-theme="light"]{
+    /* LIGHT — brushed silver-platinum metallic (sheen reference: IMG_8261 / IMG_8263) */
+    --bg:#d7dde6;
+    --bg-canvas:
+      repeating-linear-gradient(0deg, rgba(255,255,255,.06) 0px, rgba(255,255,255,.06) 1px, rgba(15,23,42,.015) 1px, rgba(15,23,42,.015) 2px),
+      linear-gradient(135deg,#e8edf4 0%,#cfd6e2 48%,#dce2ec 100%);
+    --panel:linear-gradient(180deg,#f3f6fa 0%,#e1e6ee 52%,#cfd7e3 100%);
+    --panel2:linear-gradient(180deg,#eaeef4 0%,#d8dee9 100%); --avatar-bg:#edeff2;
+    --line:#b4bfcf; --line2:#aab6c7;
+    --txt:#0f172a; --dim:#475569; --accent:#2563eb; --accentbg:#dbe6fb;
+    --chip-active-fill:#dce7fb; --chip-active-border:#2563eb;
+    --on:#059669; --warn:#d97706;
+    --metric-bar:linear-gradient(180deg,#f3f6fa 0%,#e1e6ee 55%,#d2dae4 100%); --metric-val:#0f172a; --metric-val-active:#2563eb;
+    --unit:#64748b;
+    --card-shadow:inset 0 1px 0 rgba(255,255,255,.85),inset 0 -1px 0 rgba(15,23,42,.08),0 2px 6px rgba(15,23,42,.10);
+    --track-groove:rgba(15,23,42,.1); --track-infield:#e5e9f0;
+    --track-surface:#9aa7ba; --lane:rgba(255,255,255,.9); --dpad-ring:#2b3546; --dpad-div:rgba(0,0,0,.26); --dpad-hub:#e9eef5;
+    --dpad-groove:rgba(0,0,0,.42); --dpad-groove-hi:rgba(255,255,255,.12);
+    --tgl-track:#cfd6e0; --tgl-border:#b8c2d0; --tgl-active:#f8fafc; --tgl-active-txt:#0f172a; --tgl-inactive-txt:#64748b;
+    --tgl-active-border:transparent; --tgl-active-shadow:0 1px 3px rgba(15,23,42,.12);
+    --dpad-ico:#cfd6e4; --app-tile:linear-gradient(180deg,#f3f6fa 0%,#e6ebf2 55%,#d5dde8 100%); --app-tile-border:#bcc6d4; --app-lbl:#0f172a;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none}
+  html{background:var(--bg-canvas)}
+  html,body{margin:0; height:100%; color:var(--txt);
+    font-family:-apple-system,"Segoe UI",Roboto,system-ui,sans-serif; overflow:hidden}
+  body{width:1024px; height:100vh; display:flex; flex-direction:column; background:var(--bg-canvas);
+    transition:background .15s ease,color .15s ease}
+  .card,button,.metrics,.dpad,.themebar,header{transition:background .15s ease,color .15s ease,border-color .15s ease,box-shadow .15s ease}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+  header{height:46px; flex:0 0 46px; display:flex; align-items:center; gap:12px;
+    padding:0 18px; background:var(--panel); border-bottom:1px solid var(--line)}
+  header .title{font-size:20px; font-weight:800; letter-spacing:.3px}
+  header .sub{font-size:14px; color:var(--dim)}
+  header .spacer{flex:1}
+  .pill{display:inline-flex; align-items:center; gap:7px; font-size:13px; color:var(--dim)}
+  .dot{width:9px; height:9px; border-radius:50%; background:#3a4152}
+  .dot.ok{background:var(--on)} .dot.bad{background:var(--warn)}
+  #clock{font-variant-numeric:tabular-nums; font-size:15px; color:var(--dim)}
+  /* treadmill metrics strip */
+  .metrics{flex:0 0 93px; display:flex; gap:0; background:var(--metric-bar); border-bottom:1px solid var(--line)}
+  .metric{flex:1; background:transparent; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; gap:5px}
+  .metric .l{font-size:12px; text-transform:uppercase; letter-spacing:1.5px; color:var(--dim); font-weight:600}
+  .metric .v{display:flex; align-items:baseline; gap:6px; line-height:1}
+  .metric .v .num{font-size:38px; font-weight:800; font-variant-numeric:tabular-nums; color:var(--metric-val)}
+  .metric .v .u{font-size:17px; font-weight:700; color:var(--accent)}  /* units tinted to the accent so they read as a quiet anchor */
+  .metrics.active .v .num{color:var(--metric-val-active); text-shadow:0 0 18px rgba(130,190,255,.28)}
+  .adjwrap{flex:1.55; display:flex; align-items:stretch; gap:1px; background:var(--line)}
+  .adjwrap .metric{flex:1}
+  .adj{flex:0 0 48px; border:0; border-radius:0; background:rgba(27,33,44,.82);
+    font-size:28px; font-weight:700; color:#cfd6e4; line-height:1; cursor:pointer}
+  .adj:active{background:var(--accentbg); transform:none}
+  .statuschip{position:absolute; top:10px; left:12px; z-index:20; display:flex; align-items:center;
+    gap:6px; font-size:11px; color:var(--dim); background:rgba(4,6,11,.5);
+    padding:2px 8px; border-radius:20px; pointer-events:none}
+  .navfit{display:flex; flex-direction:column; align-items:center; transform-origin:center center}
+  main{flex:1; min-height:0; display:flex; gap:10px; padding:10px}
+  .col{display:flex; flex-direction:column; gap:12px; min-height:0}
+  .left{flex:0 0 430px}
+  .right{flex:1; min-height:0}
+  .card{background:var(--panel); border:1px solid var(--line); border-radius:18px; padding:12px; box-shadow:var(--card-shadow)}
+  .card h2{margin:0 0 8px; font-size:12px; text-transform:uppercase; letter-spacing:1.2px; color:var(--dim); font-weight:700}
+  button{font-family:inherit; color:var(--txt); background:var(--panel2);
+    border:1px solid var(--line); border-radius:14px; font-size:17px; font-weight:600;
+    display:flex; align-items:center; justify-content:center; gap:9px; cursor:pointer;
+    box-shadow:var(--card-shadow);
+    transition:transform .05s, background .12s, border-color .12s, box-shadow .15s}
+  button:active{transform:scale(.96); background:var(--accentbg); border-color:var(--accent)}
+  .ico{font-size:20px; line-height:1}
+
+  /* LEFT: circular d-pad */
+  .navcard{flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; overflow:hidden; position:relative}
+  .dpad{position:relative; width:330px; height:330px; border-radius:50%;
+    background:
+      radial-gradient(circle at 50% 34%, rgba(255,255,255,.10), rgba(255,255,255,0) 52%),
+      radial-gradient(circle at 50% 108%, rgba(0,0,0,.34), rgba(0,0,0,0) 55%),
+      var(--dpad-ring);
+    overflow:hidden; border:1px solid var(--line);
+    box-shadow:0 7px 18px rgba(0,0,0,.38), inset 0 2px 1px rgba(255,255,255,.10),
+      inset 0 -10px 20px rgba(0,0,0,.26)}
+  /* grooved, constant-width X dividers (beveled ridge for texture) */
+  .dpad::before,.dpad::after{content:""; position:absolute; left:50%; top:50%;
+    width:142%; height:2px; background:var(--dpad-groove,rgba(0,0,0,.42)); transform-origin:center; pointer-events:none;
+    box-shadow:0 1px 0 var(--dpad-groove-hi,rgba(255,255,255,.10)), 0 -1px 0 rgba(255,255,255,.05)}
+  .dpad::before{transform:translate(-50%,-50%) rotate(45deg)}
+  .dpad::after{transform:translate(-50%,-50%) rotate(-45deg)}
+  .dpad .k{position:absolute; width:98px; height:98px; border:0; background:none;
+    border-radius:50%; color:var(--txt); z-index:2;
+    -webkit-appearance:none; appearance:none; box-shadow:none; outline:none;
+    -webkit-tap-highlight-color:transparent}
+  .dpad .k:active{background:none; box-shadow:none}
+  .dpad .k:active .ico{transform:scale(.84); opacity:.7}
+  .dpad .k .ico{font-size:30px; color:var(--dpad-ico)}
+  html[data-theme="light"] .dpad .ok .oklogo{filter:invert(1) brightness(.78)}
+  .dpad .up{left:116px; top:8px}
+  .dpad .down{left:116px; bottom:8px}
+  .dpad .left{left:8px; top:116px}
+  .dpad .right{right:8px; top:116px}
+  .dpad .ok{left:96px; top:96px; width:138px; height:138px; z-index:4;
+    -webkit-appearance:none; appearance:none; outline:none;
+    -webkit-tap-highlight-color:transparent;
+    background:radial-gradient(circle at 50% 30%, rgba(255,255,255,.45), rgba(255,255,255,0) 58%), var(--dpad-hub,#e9eef5);
+    border:1px solid rgba(0,0,0,.16);
+    box-shadow:inset 0 2px 3px rgba(255,255,255,.55), inset 0 -4px 7px rgba(0,0,0,.14),
+      0 3px 7px rgba(0,0,0,.30)}
+  .dpad .ok:active{background:var(--accentbg)}
+  .dpad .ok .oklogo{width:76px; height:auto; opacity:.9; pointer-events:none; display:block}
+  .transport{display:grid; grid-template-columns:repeat(3,1fr); gap:10px; width:330px; margin-top:16px; height:74px}
+  .transport .k .ri{width:28px; height:28px; display:block; pointer-events:none}
+
+  /* RIGHT */
+  .power{display:grid; grid-template-columns:1fr 1fr; gap:10px}
+  .power button{height:58px; font-size:16px}
+  .power .wide{grid-column:span 2}
+  /* Lamp toggle: gold ACTIVE border (no green fill). Fixed 2px border both states so
+     toggling never shifts the button by 1px. Surface + text stay on the theme. */
+  #lampBtn{border-width:2px; border-style:solid; border-color:#232B38}
+  html[data-theme="light"] #lampBtn{border-color:#B8C2D0}
+  #lampBtn.on{border-color:#F59E0B; box-shadow:0 0 8px rgba(245,158,11,.35)}
+  html[data-theme="light"] #lampBtn.on{border-color:#D97706; box-shadow:0 0 6px rgba(217,119,6,.25)}
+  #lampBtn.on .ico{filter:drop-shadow(0 0 6px #F59E0B)}
+  html[data-theme="light"] #lampBtn.on .ico{filter:drop-shadow(0 0 5px #D97706)}
+  .appscard{flex:1; min-height:0; display:flex; flex-direction:column}
+  .apps{flex:0 0 auto; display:grid; grid-template-columns:repeat(4,1fr);
+    grid-auto-rows:80px; gap:9px}
+  .apps button{flex-direction:column; justify-content:center; align-items:center;
+    gap:0; padding:9px 6px 7px; font-size:12px; text-align:center; line-height:1.1;
+    background:var(--panel); border-color:var(--line); box-shadow:var(--card-shadow)}
+  .apps .applogo{flex:0 0 auto; width:100%; height:38px; max-height:38px;
+    object-fit:contain; pointer-events:none; display:block}
+  .apps .lbl{flex:0 0 auto; margin-top:6px; color:var(--app-lbl)}
+  /* global footer bar under the swipe: theme (left) · daily message (center) · start/stop (right) */
+  .appfoot{display:flex; align-items:center; gap:14px; padding:7px 16px; min-height:56px}
+  .appfoot .themebar-foot{position:static; flex:0 0 auto; top:auto; right:auto; bottom:auto; left:auto}
+  .appfoot .wmsg{flex:1; min-width:0; text-align:center; font-size:19px; font-weight:800;
+    letter-spacing:.2px; color:var(--txt); line-height:1.2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .appfoot .chaser-key{flex:1; min-width:0; display:flex; flex-wrap:wrap; align-items:center; justify-content:center; overflow:hidden}
+  .ck-row{display:flex; align-items:center; margin:2px 10px; min-width:0; padding:3px 0 3px 9px; border-left:3px solid transparent; border-radius:3px}
+  .ck-badge{flex:0 0 auto; width:38px; height:38px; border-radius:50%; overflow:hidden; background:var(--avatar-bg); margin-right:9px}
+  .ck-badge img{width:100%; height:100%; object-fit:contain; display:block; border-radius:50%}
+  .ck-txt{font-size:15px; font-weight:800; color:var(--txt); white-space:nowrap; letter-spacing:.2px; max-width:220px; overflow:hidden; text-overflow:ellipsis; line-height:1.1}
+  /* ===== chasing setup overlay ===== */
+  .chase-ov{position:fixed; top:0; left:0; right:0; bottom:0; z-index:50; display:flex; align-items:center; justify-content:center;
+    background:rgba(0,0,0,.62); backdrop-filter:blur(2px)}
+  .chase-ov[hidden]{display:none}
+  /* ===== workout overlays: pause + finish (centered floating modal) ===== */
+  .wk-ov{position:fixed; top:0; left:0; right:0; bottom:0; z-index:200; display:flex;
+    align-items:center; justify-content:center; background:rgba(4,7,12,.72)}
+  .wk-ov[hidden]{display:none}
+  .wk-card{position:relative; width:440px; max-width:90%; max-height:92vh; overflow-y:auto; background:var(--panel,#141923);
+    border:1px solid var(--line); border-radius:20px; box-shadow:0 24px 60px rgba(0,0,0,.6);
+    padding:24px 28px 26px}
+  .wk-logo{position:absolute; top:16px; right:18px; width:40px; height:40px; opacity:.92}
+  html[data-theme="light"] .wk-logo{filter:invert(1) brightness(.35)}
+  .wk-h{margin:0 0 2px; font-size:22px; font-weight:800; letter-spacing:.2px; padding-right:48px}
+  .wk-sub{color:var(--dim); font-size:13px; margin-bottom:16px}
+  .wk-count{font-size:44px; font-weight:800; text-align:center; margin:2px 0 16px; letter-spacing:1px;
+    font-variant-numeric:tabular-nums}
+  .wk-rows{display:flex; flex-direction:column; margin-bottom:20px}
+  .wk-row{display:flex; align-items:baseline; justify-content:space-between;
+    padding:12px 2px; border-bottom:1px solid var(--line)}
+  .wk-row:last-child{border-bottom:none}
+  .wk-row .l{font-size:12px; text-transform:uppercase; letter-spacing:.9px; color:var(--dim); font-weight:600}
+  .wk-row .v{font-size:27px; font-weight:800; line-height:1; font-variant-numeric:tabular-nums}
+  .wk-row .v .u{font-size:13px; font-weight:600; color:var(--dim); margin-left:3px}
+  .wk-btns{display:flex}
+  .wk-btn{flex:1; height:54px; border-radius:14px; border:1px solid var(--line); background:var(--panel);
+    color:var(--txt); font-size:16px; font-weight:700; letter-spacing:.3px; cursor:pointer}
+  .wk-btn + .wk-btn{margin-left:12px}
+  .wk-btn:active{transform:scale(.97)}
+  .wk-btn.primary{background:var(--accent); border-color:var(--accent); color:#fff}
+  .wk-btn.gold{background:#F59E0B; border-color:#F59E0B; color:#0F172A; font-weight:800; box-shadow:0 0 10px rgba(245,158,11,.35)}
+  html[data-theme="light"] .wk-btn.gold{border-color:#D97706}
+  /* finish card: workout name + user selector */
+  .wk-name{width:100%; box-sizing:border-box; height:48px; padding:0 14px; margin-bottom:12px;
+    border-radius:12px; border:1px solid var(--line); background:var(--bg,#0e121a); color:var(--txt);
+    font-size:16px; font-weight:600; text-align:center}
+  .wk-name:focus{outline:none; border-color:var(--accent)}
+  .wk-users{display:flex; margin-bottom:18px}
+  .wk-upill{flex:1; height:44px; border-radius:11px; border:1px solid var(--line); background:var(--panel);
+    color:var(--txt); font-size:15px; font-weight:700; cursor:pointer}
+  .wk-upill + .wk-upill{margin-left:8px}
+  .wk-upill.sel{border:2px solid #e0b23c; background:rgba(224,178,60,.15)}  /* selected runner = gold (blue is reserved for Save) */
+  /* finish card: compact landscape layout so everything stays in view with the keyboard up */
+  .wk-card-fin{width:600px; padding:22px 22px 22px}
+  .wk-card-fin .wk-h{margin-bottom:16px}   /* more space under the title; also drops the stat tiles clear of the corner logo */
+  .wk-tiles{display:flex; margin:6px 0 12px}
+  .wk-tile{flex:1; text-align:center; padding:9px 4px; border-radius:12px; background:var(--bg,#0e121a)}
+  .wk-tile + .wk-tile{margin-left:8px}
+  .wk-tile .tl{display:block; font-size:10px; letter-spacing:.05em; text-transform:uppercase; color:#8b94a3; margin-bottom:4px}
+  html[data-theme="light"] .wk-tile .tl{color:#64748b}
+  .wk-tile .tv{font-size:23px; font-weight:800; color:var(--txt); line-height:1}
+  .wk-tile .tu{font-size:11px; font-weight:600; color:#8b94a3; margin-left:2px}
+  .wk-label{font-size:13px; color:#8b94a3; margin:0 0 6px; text-align:left}
+  html[data-theme="light"] .wk-label{color:#64748b}
+  .wk-card-fin .wk-name{margin-bottom:10px}
+  .wk-card-fin .wk-users{margin-bottom:12px}
+  /* name + inline Save button on one row, so Save stays visible above the keyboard */
+  .wk-name-row{display:flex; align-items:stretch; margin-bottom:10px}
+  .wk-name-row .wk-name{flex:1; margin-bottom:0}
+  .wk-save{flex:0 0 auto; margin-left:10px; padding:0 22px; height:48px; border-radius:12px;
+    border:1px solid var(--accent); background:var(--accent); color:#fff; font-size:16px; font-weight:800;
+    letter-spacing:.3px; cursor:pointer; white-space:nowrap; -webkit-appearance:none; appearance:none}
+  .wk-save:active{transform:scale(.97)}
+  /* bottom action row: Discard (muted red) + Save (blue) under the user toggles */
+  .wk-fin-actions{display:flex; margin-top:4px}
+  .wk-btn2{flex:1; height:50px; border-radius:12px; border:1px solid var(--line); font-size:16px; font-weight:800;
+    letter-spacing:.3px; cursor:pointer; -webkit-appearance:none; appearance:none}
+  .wk-btn2 + .wk-btn2{margin-left:10px}
+  .wk-btn2:active{transform:scale(.97)}
+  .wk-btn2.save{background:var(--accent); border-color:var(--accent); color:#fff}
+  .wk-btn2.discard{background:#cf3a43; border-color:#cf3a43; color:#fff}   /* solid red, white text */
+  html[data-theme="light"] .wk-btn2.discard{background:#d23b45; border-color:#d23b45; color:#fff}
+  /* keyboard open -> top-align the overlay so the card lifts above the IME */
+  .wk-ov.kb{align-items:flex-start; padding-top:1vh}
+  .wk-ov.kb .wk-card{margin-top:4px}
+  .wk-ov.kb .wk-card-fin{padding:10px 18px 12px}
+  .wk-ov.kb .wk-tiles{margin:2px 0 6px}
+  .wk-ov.kb .wk-tile{padding:5px 4px}
+  .wk-ov.kb .wk-tile .tv{font-size:19px}
+  .wk-ov.kb .wk-label{margin-bottom:3px}
+  .wk-ov.kb .wk-card-fin .wk-name{height:42px; margin-bottom:6px}
+  .wk-ov.kb .wk-card-fin .wk-users{margin-bottom:6px}
+  .wk-ov.kb .wk-fin-actions{margin-top:2px}
+  /* blur the page behind an open workout card (old-WebView safe: filter on the content, not backdrop-filter) */
+  body.modal-open .metrics, body.modal-open .swipe, body.modal-open .appfoot, body.modal-open .dots{
+    -webkit-filter:blur(4px); filter:blur(4px)}
+  .chase-card{width:min(700px,92vw); max-height:92vh; overflow:auto; background:var(--panel);
+    border:1px solid var(--line); border-radius:16px; box-shadow:0 18px 50px rgba(0,0,0,.5); padding:16px 20px 20px}
+  .chase-h{display:flex; align-items:center; justify-content:space-between; margin-bottom:4px}
+  .chase-title{font-size:23px; font-weight:800; color:var(--txt); letter-spacing:.2px}
+  .chase-x{-webkit-appearance:none;appearance:none; width:36px; height:36px; border-radius:10px; background:none;
+    border:0; color:var(--dim); font-size:26px; cursor:pointer; line-height:1; display:flex; align-items:center; justify-content:center}
+  .chase-x:active{background:var(--panel2)}
+  .chase-sec{margin:14px 0}
+  /* chasing: per-lane rows (head: badge + LANE n + mode select; body: pace or run picker) */
+  .lane-row{display:flex; flex-direction:column; margin-bottom:12px; padding-bottom:12px; border-bottom:1px solid var(--line)}
+  .lane-row:last-child{border-bottom:none; margin-bottom:0; padding-bottom:0}
+  .lane-del{-webkit-appearance:none;appearance:none; align-self:flex-start; margin-top:10px; padding:9px 18px;
+    border-radius:10px; border:1px solid #cf3a43; background:#cf3a43; color:#fff;
+    font-size:14px; font-weight:800; letter-spacing:.02em; cursor:pointer; -webkit-tap-highlight-color:transparent}
+  .lane-del:active{background:#b4313b; border-color:#b4313b}
+  .lane-head{display:flex; align-items:center; margin-bottom:9px}
+  /* fixed-width badge+name column so the mode dropdown AND the controls row below share one left edge */
+  .lane-id{flex:0 0 128px; display:flex; align-items:center; min-width:0}
+  .lane-badge{flex:0 0 auto; width:26px; height:26px; border-radius:50%; margin-right:11px; overflow:hidden;
+    background:var(--avatar-bg); box-shadow:0 0 0 2px rgba(255,255,255,.18)}
+  .lane-badge img{width:100%; height:100%; object-fit:cover; border-radius:50%; display:block}
+  .lane-name{flex:0 0 auto; font-size:15px; font-weight:800; color:var(--txt); letter-spacing:.04em}
+  .lane-mode{flex:1; margin-left:0}
+  .lane-mode,.lane-run,.lane-jump{cursor:pointer; background:var(--panel2); color:var(--txt); border:1px solid var(--line);
+    border-radius:10px; font-size:14px; font-weight:700; padding:9px 11px; min-height:42px; max-width:100%}
+  .lane-run{width:100%}
+  /* row-based past-run picker with per-row trash (avoids swipe-vs-scroll conflict on the console) */
+  .lane-runbtn{-webkit-appearance:none;appearance:none; width:100%; display:flex; align-items:center; justify-content:space-between;
+    cursor:pointer; background:var(--panel2); color:var(--txt); border:1px solid var(--line); border-radius:10px;
+    padding:11px 14px; font-size:15px; font-weight:700; text-align:left}
+  .lane-runbtn .lrb-lbl{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .lane-runbtn .lrb-car{margin-left:10px; color:var(--dim)}
+  .lane-runbtn.open{border-color:var(--accent)}
+  .lane-runbtn.open .lrb-car{color:var(--accent)}
+  .lane-runs{max-height:168px; overflow-y:auto; margin-top:8px}
+  /* past-run picker: a centered popover window in front (fixed, so the card's overflow can't clip it) */
+  .run-ov{position:fixed; top:0; left:0; right:0; bottom:0; z-index:70; display:flex; align-items:center; justify-content:center;
+    background:rgba(0,0,0,.55); padding:20px; -webkit-tap-highlight-color:transparent}
+  .run-pop{width:min(560px,92vw); max-height:72vh; display:flex; flex-direction:column; background:var(--panel);
+    border:1px solid var(--line); border-radius:14px; box-shadow:0 18px 50px rgba(0,0,0,.55); padding:14px 16px 16px}
+  .run-pop-h{display:flex; align-items:center; justify-content:space-between; margin-bottom:10px}
+  .run-pop-t{font-size:16px; font-weight:800; color:var(--txt); letter-spacing:.02em}
+  .run-pop-x{-webkit-appearance:none;appearance:none; width:32px; height:32px; border-radius:9px; background:none;
+    border:0; color:var(--dim); font-size:20px; cursor:pointer; line-height:1; display:flex; align-items:center; justify-content:center}
+  .run-pop-x:active{background:var(--panel2)}
+  .run-pop .lane-runs{max-height:none; flex:1; min-height:0; overflow-y:auto; margin-top:0}
+  .run-pop .run-pick{white-space:normal; overflow:visible; text-overflow:clip}   /* full text, now that the window is wide */
+  .run-row{display:flex; align-items:center; border:1px solid var(--line); border-radius:10px; padding:9px 10px; margin-bottom:7px; background:var(--panel2)}
+  .run-row.sel{border-color:var(--accent); background:var(--accentbg)}
+  .run-pick{flex:1; min-width:0; font-size:14px; font-weight:700; color:var(--txt); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer}
+  .run-trash{flex:0 0 auto; -webkit-appearance:none;appearance:none; background:transparent; border:0; color:var(--dim); font-size:18px; padding:2px 5px; margin-left:8px; cursor:pointer; line-height:1}
+  .run-trash:active{transform:scale(.9)}
+  .run-confirm{flex:0 0 auto; align-items:center; margin-left:8px; display:flex}
+  .run-confirm[hidden]{display:none}
+  .run-del,.run-cancel{-webkit-appearance:none;appearance:none; border-radius:8px; padding:6px 12px; font-size:13px; font-weight:800; cursor:pointer; border:1px solid var(--line)}
+  .run-del{background:#b4313b; border-color:#b4313b; color:#fff}
+  .run-cancel{background:transparent; color:var(--txt); margin-left:6px}
+  .lane-runs-msg{font-size:13px; color:var(--dim); padding:8px 2px}
+  .lane-jump{flex:0 0 auto; margin-left:8px; padding:9px 7px; font-size:13px}
+  .lane-body{display:flex; align-items:center; justify-content:center}
+  /* body rows indent to line up under the mode dropdown above them */
+  .lane-body.pace, .lane-body.past{padding-left:128px}
+  /* pace mode: mph + stepper compressed on the left (under the Pacer dropdown), Delete bottom-right */
+  .lane-body.pace{justify-content:flex-start; gap:14px}
+  .lane-body.pace .lane-jump{margin-left:0}
+  .lane-body.pace .pstepper{display:flex; align-items:center; gap:10px}
+  .lane-body.pace .lane-del{align-self:center; margin-top:0; margin-left:auto}
+  /* past mode: selected-run box (shrunk, left) under the dropdown, Delete bottom-right */
+  .lane-body.past{justify-content:flex-start; gap:12px}
+  .lane-body.past .lane-runbtn{flex:0 1 auto; width:auto; min-width:0}
+  .lane-body.past .lane-del{align-self:center; margin-top:0; margin-left:auto}
+  .lane-body .pstep{-webkit-appearance:none;appearance:none; flex:0 0 auto; width:44px; height:44px; border-radius:11px;
+    border:1px solid var(--line); background:var(--panel2); color:var(--txt); font-size:22px; font-weight:800; cursor:pointer}
+  .lane-body .pval{flex:0 0 auto; min-width:0; margin:0; display:flex; align-items:baseline; justify-content:center}
+  .lane-body .pv-mile{font-size:21px; font-weight:800; color:var(--txt)}
+  .lane-body .pv-mph{font-size:13px; font-weight:800; color:var(--txt); letter-spacing:.2px; margin-left:6px}
+  .lane-empty{color:var(--dim); font-size:14px; padding:6px 2px}
+  .chase-lbl{font-size:12px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:var(--dim); margin-bottom:9px}
+  .chase-users,.chase-modes,.pace-presets{display:flex; flex-wrap:wrap; gap:8px}
+  .uchip,.cmode,.ppreset{-webkit-appearance:none;appearance:none; cursor:pointer; border:1px solid var(--line);
+    background:var(--panel); color:var(--txt); border-radius:10px; padding:10px 14px; font-size:15px; font-weight:700}
+  .uchip.sel,.cmode.sel,.ppreset.sel{background:var(--accentbg); border-color:var(--accent)}
+  .cmode[disabled]{opacity:.45; cursor:default}
+  .uchip .uav{width:24px; height:24px; border-radius:50%; object-fit:cover; vertical-align:middle; margin-right:7px; background:var(--avatar-bg)}
+  .uchip .uav[src$=".svg"]{object-fit:contain; padding:3px; box-sizing:border-box}
+  /* Who's Running picker: bigger names + avatars, taller tap targets */
+  #runnerUsers .uchip{display:inline-flex; align-items:center; font-size:21px; padding:12px 20px; margin:0 6px 2px 0}
+  #runnerUsers .uchip .uav{width:44px; height:44px; margin-right:13px}
+  #runnerUsers .uchip .uav[src$=".svg"]{padding:5px}
+  .pace-row,.cmp-row{display:flex; align-items:center; gap:16px}
+  .pace-step,.cmp-step{-webkit-appearance:none;appearance:none; width:48px; height:48px; border-radius:12px;
+    border:1px solid var(--line); background:var(--panel); color:var(--txt); font-size:24px; font-weight:800; cursor:pointer}
+  .pace-val,.cmp-val{font-size:19px; color:var(--txt)} .pace-val b,.cmp-val b{font-size:27px}
+  .pace-mm{color:var(--dim); font-size:15px; font-weight:600}
+  .past-list{display:flex; flex-direction:column; gap:8px; color:var(--dim)}
+  .past-item{display:flex; justify-content:space-between; align-items:center; border:1px solid var(--line);
+    border-radius:10px; padding:11px 13px; background:var(--panel); color:var(--txt); cursor:pointer}
+  .past-item.sel{border-color:var(--accent); background:var(--accentbg)}
+  /* avatar picker (runner modal) -- self-contained colored circular badges */
+  .av-pick{display:flex; align-items:flex-start}
+  .av-preview{flex:0 0 auto; width:74px; height:74px; border-radius:50%; margin-right:16px; overflow:hidden;
+    border:2px solid var(--accent); background:var(--avatar-bg); display:flex; align-items:center; justify-content:center}
+  .av-preview img{width:100%; height:100%; object-fit:cover; border-radius:50%}
+  .av-preview img[src$=".svg"]{object-fit:contain; padding:7px; box-sizing:border-box; border-radius:50%; background:#161c27; box-shadow:inset 0 0 0 2px #ef4444}
+  .av-preview.zep{border-color:#ef4444}
+  .av-grid{flex:1; display:flex; flex-wrap:wrap}
+  .av-opt{width:60px; height:60px; margin:0 9px 9px 0; border-radius:50%; overflow:hidden; padding:0;
+    border:2px solid transparent; background:var(--avatar-bg); display:flex; align-items:center; justify-content:center;
+    cursor:pointer; -webkit-appearance:none; appearance:none}
+  .av-opt img{width:100%; height:100%; object-fit:cover; border-radius:50%; pointer-events:none}
+  .av-opt img[src$=".svg"]{object-fit:contain; padding:5px; box-sizing:border-box; border-radius:50%; background:#161c27; box-shadow:inset 0 0 0 2px #ef4444}
+  .av-opt.sel{border-color:var(--accent); box-shadow:0 0 0 2px var(--accent)}
+  .av-opt.sel.zep{border-color:#ef4444; box-shadow:0 0 0 2px #ef4444}
+  .chase-go{margin-top:6px; width:100%; height:54px; border-radius:12px; border:1px solid #2a9a4e;
+    background:#1f7a3d; color:#fff; font-size:18px; font-weight:800; cursor:pointer; -webkit-appearance:none;appearance:none}
+
+  /* swipe: screen 1 = remote, screen 2 = workout track */
+  .swipe{flex:1; min-height:0; overflow:hidden; position:relative}
+  .swipetrack{display:flex; width:200%; height:100%; transition:transform .28s cubic-bezier(.4,0,.2,1)}
+  .slide{flex:0 0 50%; width:50%; min-height:0; display:flex; flex-direction:column}
+  /* ===== slide 2: ghost-race track ===== */
+  html[data-theme="light"] [data-app="HBO Max"] .applogo,
+  html[data-theme="light"] [data-app="Disney+"] .applogo{filter:invert(1)}
+  .race{flex:1; min-height:0; position:relative; display:flex; flex-direction:column; padding:8px 14px 0}
+  .race-top{display:flex; justify-content:space-between; align-items:flex-start; gap:10px; z-index:6; padding:16px 24px 0}
+  .chip{display:inline-flex; align-items:center; min-height:44px; padding:8px 18px;
+    font-size:14px; font-weight:700; letter-spacing:.03em; color:var(--txt);
+    background:var(--panel); border:1px solid var(--line); border-radius:9999px; box-shadow:var(--card-shadow)}
+  .chip .cdim{color:var(--dim); font-weight:700; margin-right:5px}
+  .chip .caret{color:var(--dim); font-size:11px; margin-left:8px; align-self:center}
+  .chip-avatar #avatarName{font-size:22px; font-weight:800}
+  .chip-avatar .cav{width:36px; height:36px}
+  .chip-ghosts #ghostCount{font-size:22px; font-weight:800}
+  .chip-avatar, .chip-ghosts{min-height:62px}   /* name + Chasers pill: matched, ~40% taller */
+  /* active-pill highlight: subtle tint OVER the panel + crisp accent ring; text stays readable (white/slate).
+     User pill is always active; Chasers pill lights up when chasers are armed. Same scheme both themes. */
+  .chip-avatar, .chip-ghosts.armed{
+    border-color:var(--chip-active-border);
+    background:var(--chip-active-fill);
+    box-shadow:inset 0 0 0 1px var(--chip-active-border)}
+  .chip-avatar .caret, .chip-ghosts.armed .caret{color:var(--chip-active-border)}
+  .chip .cav{width:26px; height:26px; border-radius:50%; background:var(--avatar-bg); margin-right:8px; overflow:hidden;
+    display:inline-flex; align-items:center; justify-content:center}
+  .chip .cav img{width:100%; height:100%; object-fit:cover; border-radius:50%; display:block}
+  .chip .cav img[src$=".svg"]{object-fit:contain; padding:4px; box-sizing:border-box; border-radius:50%; background:#161c27; box-shadow:inset 0 0 0 1.5px #ef4444}
+  .gdots{display:inline-flex; margin-right:8px}
+  .gdots i{width:9px; height:9px; border-radius:50%; display:block}
+  .gdots i+i{margin-left:4px}
+  .gdots .r{background:#ef4444}.gdots .g{background:#22c55e}.gdots .o{background:#f59e0b}
+  .race-main{flex:1; min-height:0; display:flex; align-items:center; justify-content:center; gap:4px}
+  .side{flex:0 0 112px; text-align:center}
+  .side .sv{font-size:46px; font-weight:800; font-variant-numeric:tabular-nums; color:var(--txt); line-height:1}
+  .side .sl{font-size:11px; text-transform:uppercase; letter-spacing:1.6px; color:var(--dim); margin-top:6px}
+  .sldot{display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--accent); margin-right:6px; vertical-align:middle; position:relative; top:-1px}
+  /* full-size oval (same height as before), lifted UP into the open band between the user chip and
+     Chasers pills so its bottom clears the footer. margin-bottom biases it up within the centered row. */
+  .trackbox{position:relative; flex:1; max-width:720px; align-self:center; margin-bottom:70px}
+  .trackbox .ar{width:100%; padding-bottom:60%}
+  .trackbox svg{position:absolute; top:0; left:0; width:100%; height:100%; display:block}
+  .infield{position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+    width:62%; text-align:center; pointer-events:none}
+  .infield .im{font-size:33px; font-weight:800; letter-spacing:1px; color:var(--txt); line-height:1}
+  .infield .is{font-size:11px; letter-spacing:2.5px; color:var(--dim); margin-top:5px}
+  .pills{display:flex; justify-content:center; margin-top:12px; flex-wrap:wrap}
+  .pd+.pd{margin-left:7px}
+  .pd{display:inline-flex; align-items:center; gap:5px; font-size:12px; font-weight:800;
+    padding:5px 10px; border-radius:20px; border:1px solid transparent; white-space:nowrap}
+  .pd.pos{color:#16a34a; background:rgba(34,197,94,.13); border-color:rgba(34,197,94,.32)}
+  .pd.neg{color:var(--warn); background:rgba(245,158,11,.13); border-color:rgba(245,158,11,.32)}
+  .pucks{position:absolute; top:0; left:0; right:0; bottom:0; pointer-events:none; z-index:5}
+  .puck{position:absolute; width:56px; height:56px; border-radius:50%; transform:translate(-50%,-50%);
+    overflow:visible; background:var(--avatar-bg); box-shadow:0 4px 12px rgba(0,0,0,.4); transition:none}   /* positions driven by rAF glide; overflow visible so art can spill past the gray disc */
+  /* avatar art sits ON a light-gray disc, scaled up and uncropped so it reads on the small screen; a little spill past the circle is intentional */
+  .puck img{position:absolute; left:50%; top:50%; width:132%; height:132%; transform:translate(-50%,-50%); object-fit:contain; border-radius:0; display:block}
+  .puck img[src$=".svg"]{width:100%; height:100%; border-radius:50%; object-fit:contain; padding:5px; box-sizing:border-box; background:#161c27; box-shadow:inset 0 0 0 2px #ef4444}
+  .puck.user{width:62px; height:62px; box-shadow:0 0 18px 2px rgba(59,130,246,.55), 0 4px 12px rgba(0,0,0,.45)}
+  .puck.pacer{} /* lane color + glow set inline */
+  .race-note{text-align:center; font-size:12px; color:var(--dim); padding:4px 0 12px; z-index:6}
+  .themebar.themebar-race{position:absolute; bottom:12px; left:18px; top:auto; right:auto}
+  .foot{flex:0 0 54px; display:flex; align-items:center; justify-content:flex-start; padding:0 18px 6px}
+  .themebar.themebar-foot{position:static; top:auto; right:auto; bottom:auto; left:auto}
+  .dots{position:absolute; bottom:5px; left:50%; transform:translateX(-50%); display:flex; gap:7px; z-index:15}
+  .dot2{width:8px; height:8px; border-radius:50%; border:0; background:#39465c; padding:0; cursor:pointer;
+    transition:width .2s, background .2s}
+  .dot2.active{background:var(--accent); width:22px; border-radius:4px}
+
+  /* light/dark toggle — tucked into the d-pad card's upper-right corner */
+  .themebar{position:absolute; top:10px; right:12px; z-index:20; display:flex; padding:3px;
+    background:var(--tgl-track); border:1px solid var(--tgl-border); border-radius:9999px; box-shadow:none; outline:none}
+  .tb{height:38px; padding:0 28px; border:1px solid transparent; background:none; border-radius:9999px; cursor:pointer;
+    font-size:12px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--tgl-inactive-txt);
+    display:flex; align-items:center; justify-content:center; box-shadow:none; outline:none;
+    transition:background .15s ease, border-color .15s ease, color .15s ease, box-shadow .15s ease}
+  .tb.sel{background:var(--tgl-active); border-color:var(--tgl-active-border); color:var(--tgl-active-txt); box-shadow:var(--tgl-active-shadow)}
+  .tb:focus{outline:none}
+  .tb:active{transform:scale(.97)}
+  .toast{position:fixed; bottom:16px; left:50%; transform:translateX(-50%);
+    background:#000c; border:1px solid var(--line2); padding:9px 18px; border-radius:22px;
+    font-size:14px; opacity:0; transition:opacity .2s; pointer-events:none}
+  .toast.show{opacity:1}
+</style>
+  <style>
+  </style>
+</head>
+<body>
+
+<div class="metrics" id="metrics">
+  <div class="metric"><div class="l">Incline</div><div class="v"><span class="num" id="mIncline">0.0</span><span class="u">%</span></div></div>
+  <div class="metric"><div class="l">Time</div><div class="v"><span class="num" id="mTime">00:00</span></div></div>
+  <div class="metric"><div class="l">Distance</div><div class="v"><span class="num" id="mDist">0.00</span><span class="u">mi</span></div></div>
+  <div class="metric"><div class="l">Speed</div><div class="v"><span class="num" id="mSpeed">0.0</span><span class="u">mph</span></div></div>
+</div>
+
+<div class="swipe">
+<div class="swipetrack" id="swtrack">
+<section class="slide">
+<main>
+  <!-- LEFT: navigation -->
+  <div class="col left">
+    <div class="card navcard">
+      <div class="statuschip"><span class="dot" id="connDot"></span><span id="clock">--:--</span></div>
+      <div class="navfit">
+      <div class="dpad">
+        <button class="k up" data-dpad="up"><span class="ico">▲</span></button>
+        <button class="k left" data-dpad="left"><span class="ico">◀</span></button>
+        <button class="k ok" data-dpad="select" aria-label="OK"><img src="logo.svg" alt="OK" class="oklogo"></button>
+        <button class="k right" data-dpad="right"><span class="ico">▶</span></button>
+        <button class="k down" data-dpad="down"><span class="ico">▼</span></button>
+      </div>
+      <div class="transport">
+        <button class="k" data-dpad="menu" aria-label="Back" title="Back"><svg class="ri" viewBox="0 0 256 256" fill="currentColor"><path d="M236,144a68.07,68.07,0,0,1-68,68H80a12,12,0,0,1,0-24h88a44,44,0,0,0,0-88H61l27.52,27.51a12,12,0,0,1-17,17l-48-48a12,12,0,0,1,0-17l48-48a12,12,0,1,1,17,17L61,76H168A68.08,68.08,0,0,1,236,144Z"/></svg></button>
+        <button class="k" data-act="play_pause" aria-label="Play/Pause" title="Play/Pause"><svg class="ri" viewBox="0 0 256 256" fill="currentColor"><path d="M188,64V192a12,12,0,0,1-24,0V64a12,12,0,0,1,24,0Zm36-12a12,12,0,0,0-12,12V192a12,12,0,0,0,24,0V64A12,12,0,0,0,224,52Zm-76,76a19.71,19.71,0,0,1-9.19,16.71L50.63,200.87A19.91,19.91,0,0,1,20,184.15V71.85A19.91,19.91,0,0,1,50.63,55.13l88.18,56.16A19.71,19.71,0,0,1,148,128Zm-27.62,0L44,79.37v97.26Z"/></svg></button>
+        <button class="k" data-dpad="home" aria-label="Home" title="Home"><svg class="ri" viewBox="0 0 256 256" fill="currentColor"><path d="M222.14,105.85l-80-80a20,20,0,0,0-28.28,0l-80,80A19.86,19.86,0,0,0,28,120v96a12,12,0,0,0,12,12h64a12,12,0,0,0,12-12V164h24v52a12,12,0,0,0,12,12h64a12,12,0,0,0,12-12V120A19.86,19.86,0,0,0,222.14,105.85ZM204,204H164V152a12,12,0,0,0-12-12H104a12,12,0,0,0-12,12v52H52V121.65l76-76,76,76Z"/></svg></button>
+      </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT: power + apps -->
+  <div class="col right">
+    <div class="card">
+      <h2>Power &amp; Lights</h2>
+      <div class="power">
+        <button id="lampBtn" data-act="lamp_toggle"><span class="ico">💡</span>Lamp</button>
+        <button data-act="appletv_on"><span class="ico">📺</span>Apple TV On</button>
+        <button data-act="movie_time"><span class="ico">🎬</span>Movie Time</button>
+        <button data-act="all_off"><span class="ico">⏻</span>All Off</button>
+      </div>
+    </div>
+    <div class="card appscard">
+      <h2>Apps</h2>
+      <div class="apps">
+        <button data-app="Jellyfin"><img class="applogo" src="icons/jellyfin.svg" alt=""><span class="lbl">Jellyfin</span></button>
+        <button data-app="YouTube"><img class="applogo" src="icons/youtube.svg" alt=""><span class="lbl">YouTube</span></button>
+        <button data-app="Spotify"><img class="applogo" src="icons/spotify.svg" alt=""><span class="lbl">Spotify</span></button>
+        <button data-app="Netflix"><img class="applogo" src="icons/netflix.svg" alt=""><span class="lbl">Netflix</span></button>
+        <button data-app="Disney+"><img class="applogo" src="icons/disneyplus.svg" alt=""><span class="lbl">Disney+</span></button>
+        <button data-app="HBO Max"><img class="applogo" src="icons/hbomax.svg" alt=""><span class="lbl">HBO Max</span></button>
+        <button data-app="Prime Video"><img class="applogo" src="icons/primevideo.svg" alt=""><span class="lbl">Prime Video</span></button>
+        <button data-app="Peacock"><img class="applogo" src="icons/peacock.svg" alt=""><span class="lbl">Peacock</span></button>
+      </div>
+    </div>
+  </div>
+</main>
+</section>
+
+<section class="slide">
+  <div class="race">
+    <div class="race-top">
+      <button class="chip chip-avatar" id="chipAvatar"><span class="cav"><img id="avatarImg" src="logo.svg" alt=""></span><span id="avatarName">Runner</span><span class="caret">▾</span></button>
+      <button class="chip chip-ghosts" id="chipGhosts"><span id="ghostCount">Chasers</span><span class="caret">▾</span></button>
+    </div>
+    <div class="race-main">
+      <div class="side side-l"><div class="sv" id="wLapTime">1:52</div><div class="sl"><span class="sldot"></span>Lap Time</div></div>
+      <div class="trackbox">
+        <div class="ar"></div>
+        <svg viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid meet">
+          <defs><pattern id="startCheck" width="18" height="18" patternUnits="userSpaceOnUse">
+            <rect width="18" height="18" fill="#f1f1f1"/><rect width="9" height="9" fill="#111"/><rect x="9" y="9" width="9" height="9" fill="#111"/>
+          </pattern></defs>
+          <rect x="45" y="15" width="910" height="570" rx="285" ry="285" fill="var(--track-surface)"/>
+          <rect x="230" y="205" width="540" height="190" rx="90" ry="90" fill="var(--bg)"/>
+          <g id="laneGuides"></g>
+          <path id="laneProg" fill="none" stroke="#3b82f6" stroke-width="15" stroke-linecap="round" opacity=".85" pathLength="1000" stroke-dasharray="0 1000"/>
+          <rect x="655" y="430" width="18" height="130" fill="url(#startCheck)" opacity=".92"/>
+        </svg>
+        <div class="infield"></div>
+        <div class="pucks" id="pucks"></div>
+      </div>
+      <div class="side side-r"><div class="sv" id="wLap">9</div><div class="sl"><span class="sldot"></span>Lap</div></div>
+    </div>
+  </div>
+</section>
+</div>
+</div>
+
+<div class="appfoot">
+  <div class="themebar themebar-foot" role="group" aria-label="Theme">
+    <button class="tb" data-theme-set="light">LIGHT</button>
+    <button class="tb" data-theme-set="dark">DARK</button>
+  </div>
+  <div class="wmsg" id="wmsg"></div>
+  <div class="chaser-key" id="chaserKey"></div>
+</div>
+
+<div class="chase-ov" id="chaseOv" hidden>
+  <div class="chase-card">
+    <div class="chase-h">
+      <div class="chase-title">Chasers Setup</div>
+      <button class="chase-x" id="chaseClose" aria-label="Close">✕</button>
+    </div>
+    <div class="chase-sec">
+      <div class="chase-lbl">Chasers on the track</div>
+      <div class="cmp-row">
+        <button class="cmp-step" data-d="-1" aria-label="Fewer chasers">−</button>
+        <div class="cmp-val"><span id="cmpLbl">1 chaser</span></div>
+        <button class="cmp-step" data-d="1" aria-label="More chasers">＋</button>
+      </div>
+    </div>
+    <div class="chase-sec" id="laneSec">
+      <div id="laneRows"></div>
+    </div>
+    <button class="chase-go" id="chaseGo">Start Chasing ▶</button>
+  </div>
+</div>
+
+<div class="chase-ov" id="runnerOv" hidden>
+  <div class="chase-card">
+    <div class="chase-h">
+      <div class="chase-title">Who's Running</div>
+      <button class="chase-x" id="runnerClose" aria-label="Close">✕</button>
+    </div>
+    <div class="chase-sec">
+      <div class="chase-lbl">Profile</div>
+      <div class="chase-users" id="runnerUsers"></div>
+    </div>
+    <div class="chase-sec">
+      <div class="chase-lbl">Avatar</div>
+      <div class="av-pick">
+        <div class="av-preview" id="avPreview"><img id="avPreviewImg" src="logo.svg" alt=""></div>
+        <div class="av-grid" id="avGrid"></div>
+      </div>
+    </div>
+    <button class="chase-go" id="runnerDone">Done</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const toast = (m)=>{ const t=$("#toast"); t.textContent=m; t.classList.add("show");
+  clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove("show"),1100); };
+
+// ---- light / dark theme (one <html data-theme> drives BOTH slides) ----
+const THEME_KEY="kiosk_theme";
+let activeUser="runner_one", curTheme="dark", manualTheme=false;
+function applyTheme(t){ t=(t==="light")?"light":"dark"; curTheme=t;
+  document.documentElement.setAttribute("data-theme",t);
+  document.querySelectorAll("[data-theme-set]").forEach(b=>b.classList.toggle("sel",b.dataset.themeSet===t)); }
+async function patchTheme(t){ try{ await fetch("/api/users/"+activeUser+"/preferences",
+  {method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({preferred_theme:t.toUpperCase()})}); }catch(e){} }
+function setTheme(t,opts){ opts=opts||{}; applyTheme(t);
+  if(opts.manual){ manualTheme=true; localStorage.setItem(THEME_KEY,curTheme); patchTheme(curTheme); } }
+document.querySelectorAll("[data-theme-set]").forEach(b=>
+  b.addEventListener("click",()=>setTheme(b.dataset.themeSet,{manual:true})));
+// boot: localStorage (instant) -> else dark; reconcile with the active user's profile
+applyTheme(localStorage.getItem(THEME_KEY) || "dark");
+(async()=>{ try{ const u=await (await fetch("/api/users",{cache:"no-store"})).json();
+  const me=(u||[]).find(x=>x.user_id===activeUser);
+  if(me && !manualTheme && !localStorage.getItem(THEME_KEY)) applyTheme((me.preferred_theme||"DARK").toLowerCase());
+}catch(e){} })();
+// inactivity: auto-dark theme + dim the LCD backlight (the real power draw).
+// dim at 10 min, near-black at 30 min; any touch wakes it. Touch still works at
+// brightness 0, so no power key is needed to wake.
+const DIM_MS=10*60*1000, DEEP_MS=30*60*1000;
+let tDim,tDeep,screenState=null;
+function screen(s){ if(s===screenState) return; screenState=s;
+  const st=(s==="on")?"wake":s;
+  fetch("/api/screen",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({state:st})}).catch(()=>{}); }
+// screen-awake heartbeat: tells the server the screen is in use, so the console app
+// keeps the board awake (live telemetry) only while someone's here. Goes quiet when
+// the screen deep-idles (30 min) -> board is allowed to sleep -> no nudges to collide
+// with a start. A touch pings immediately, waking the board right away on return.
+function pingAwake(){ fetch("/api/screen/awake",{method:"POST"}).catch(()=>{}); }
+function resetIdle(){ clearTimeout(tDim); clearTimeout(tDeep);
+  if(screenState!=="on") screen("on");
+  pingAwake();
+  tDim=setTimeout(()=>{ if(curTheme!=="dark") applyTheme("dark"); screen("dim"); }, DIM_MS);
+  tDeep=setTimeout(()=>screen("deep"), DEEP_MS); }
+["touchstart","pointerdown","keydown"].forEach(ev=>window.addEventListener(ev,resetIdle,{passive:true}));
+setInterval(()=>{ if(screenState!=="deep") pingAwake(); }, 25000);  // keep board awake while screen is up
+resetIdle();
+
+let busy=false;
+async function act(payload, label){
+  if(busy) return; busy=true;
+  try{
+    const r = await fetch("/api/action",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+    const j = await r.json().catch(()=>({}));
+    if(label) toast(j.ok===false ? (label+" failed") : label);
+  }catch(e){ toast("no connection"); }
+  finally{ setTimeout(()=>busy=false,120); }
+}
+document.querySelectorAll("[data-dpad]").forEach(b=>b.addEventListener("click",()=>act({do:"dpad",command:b.dataset.dpad},"")));
+document.querySelectorAll("[data-act]").forEach(b=>b.addEventListener("click",()=>act({do:b.dataset.act}, (b.textContent||"").trim())));
+document.querySelectorAll("[data-app]").forEach(b=>b.addEventListener("click",()=>act({do:"open_app",app:b.dataset.app}, b.dataset.app)));
+// Speed steps 0.1 mph, incline steps 0.5% — placeholder until motor control exists.
+const STEP = { speed_up:0.1, speed_down:-0.1, incline_up:0.5, incline_down:-0.5 };
+document.querySelectorAll("[data-adj]").forEach(b=>b.addEventListener("click",()=>toast("Belt control isn't connected yet")));
+
+// swipe between screen 1 (remote) and screen 2 (workout track)
+let page=0; const swtrack=$("#swtrack");
+function updateFoot(){ const wm=$("#wmsg"), ck=$("#chaserKey");   // remote -> welcome, track -> chaser key
+  if(wm) wm.style.display = page===1 ? "none" : "";
+  if(ck) ck.style.display = page===1 ? "" : "none"; }
+function goTo(p){ page=Math.max(0,Math.min(1,p));
+  if(swtrack) swtrack.style.transform="translateX("+(-page*50)+"%)";
+  document.querySelectorAll(".dot2").forEach((d,i)=>d.classList.toggle("active",i===page)); updateFoot(); }
+document.querySelectorAll(".dot2").forEach(d=>d.addEventListener("click",()=>goTo(+d.dataset.i)));
+updateFoot();
+(function(){ let sx=null,sy=null; const sw=$(".swipe"); if(!sw) return;
+  sw.addEventListener("touchstart",e=>{sx=e.touches[0].clientX; sy=e.touches[0].clientY;},{passive:true});
+  sw.addEventListener("touchend",e=>{ if(sx==null) return;
+    const dx=e.changedTouches[0].clientX-sx, dy=e.changedTouches[0].clientY-sy;
+    if(Math.abs(dx)>55 && Math.abs(dx)>Math.abs(dy)) goTo(page+(dx<0?1:-1)); sx=null; },{passive:true});
+})();
+// workout-track helpers (laps derived from distance + elapsed time)
+const LAP_MI=0.25; let lapNumState=1, lapBaseSec=0;
+// ---- Track geometry: CCW stadium, frac=0 at the bottom-right corner (start / finish) ----
+const TRACK_CX=500, TRACK_CY=300;
+const LANES=[{R:140,S:170},{R:197,S:170},{R:254,S:170},{R:254,S:170}];  // 0 = live user (INNERMOST), 1-2 = chasers outward; S constant -> uniform-thickness band
+// Staggered starting fan: a small CCW visual-only offset so badges don't stack on the START/FINISH line
+// at t=0; fades to 0 over the first FAN_FADE_DIST_M metres of LIVE distance. NEVER touches telemetry/deltas.
+const FAN_FADE_DIST_M = 25, FAN_DEG = [0, 10, 20, 20];   // lane 0 (live user) stays anchored at 0deg
+function fanFrac(laneIndex, liveMi){
+  const fade = Math.max(0, 1 - (liveMi*1609.344)/FAN_FADE_DIST_M);   // 1.0 at start -> 0.0 at 25 m
+  return ((FAN_DEG[laneIndex]||0)/360) * fade;                       // degrees -> loop fraction, RENDER position only
+}
+function trackPoint(frac, R, S){
+  frac = frac - Math.floor(frac);
+  const semi=Math.PI*R, straight=2*S, P=2*semi+2*straight, s=frac*P;
+  if(s < semi){                               // right curve: bottom-right -> top-right (up)
+    const th=(Math.PI/2) - (s/R);
+    return [TRACK_CX+S + R*Math.cos(th), TRACK_CY + R*Math.sin(th)];
+  } else if(s < semi+straight){               // top straight: right -> left
+    return [(TRACK_CX+S) - (s-semi), TRACK_CY - R];
+  } else if(s < 2*semi+straight){             // left curve: top-left -> bottom-left (down)
+    const th=(-Math.PI/2) - ((s-semi-straight)/R);
+    return [TRACK_CX-S + R*Math.cos(th), TRACK_CY + R*Math.sin(th)];
+  }
+  return [(TRACK_CX-S) + (s-2*semi-straight), TRACK_CY + R];   // bottom straight: left -> right
+}
+function lapFrac(distMi){ const f=distMi/LAP_MI; return f-Math.floor(f); }
+// Give every chaser a random avatar that's not the live runner's and not shared with another chaser.
+function ensureChaserAvatars(){
+  const u=(typeof USERS!=="undefined") && USERS.find(x=>x.user_id===CHASE.userId);
+  const userAv=u?u.default_avatar_id:CHASE.userId, taken=new Set([userAv]); let changed=false;
+  let monoCount = isMono(userAv) ? 1 : 0;           // the live user counts toward the cap too
+  (CHASE.pacers||[]).forEach(p=>{
+    if(p.avatar && !taken.has(p.avatar)){
+      if(isMono(p.avatar) && monoCount>=1){                 // existing avatar breaks the cap -> swap to a colored one
+        const cp=AVATARS.filter(a=>!taken.has(a) && !isMono(a));
+        if(cp.length){ p.avatar=cp[Math.floor(Math.random()*cp.length)]; changed=true; }
+      }
+      taken.add(p.avatar); if(isMono(p.avatar)) monoCount++; return;
+    }
+    let pool=AVATARS.filter(a=>!taken.has(a));
+    const colorPool=pool.filter(a=>!isMono(a));
+    if(monoCount>=1 && colorPool.length) pool=colorPool;   // cap: at most one monochrome-look avatar on screen
+    const pick=pool.length ? pool[Math.floor(Math.random()*pool.length)] : null;
+    if(pick!==p.avatar){ p.avatar=pick; changed=true; }
+    if(pick){ taken.add(pick); if(isMono(pick)) monoCount++; }
+  });
+  if(changed){ try{ localStorage.setItem("chase",JSON.stringify(CHASE)); }catch(e){} }
+}
+let TRACK_DATA={active:false, dist:0, el:0, speed:0, t0:0};
+let PUCK_SIG="";   // lineup fingerprint — DOM is rebuilt only when it changes, so avatar <img>s don't reload (no blink)
+function chaserDistMi(p, el){
+  if(p.kind==="past" && p.workoutId && TELE_CACHE[p.workoutId]) return chaserMilesAt(TELE_CACHE[p.workoutId], el); // real varied-speed replay
+  return (+p.pace||0)*(el/3600);                                                                                   // pacer: constant speed
+}
+// --- continuous glide (requestAnimationFrame) ---------------------------------
+// Between 1 Hz polls we extrapolate: the user's distance advances at the last-known
+// speed, elapsed time at 1:1 real time. dt is capped so a missed / backgrounded poll
+// can't fling a puck off; the next poll snaps everything back to the true value.
+function liveTD(){ const td=TRACK_DATA;
+  if(!td.active) return {active:false, mi:0, el:0};
+  const dt=Math.min(2.5, Math.max(0,(performance.now()-(td.t0||0))/1000));
+  return {active:true, mi: td.dist + (td.speed/3600)*dt, el: td.el + dt}; }
+function computePuckPositions(){
+  const L=liveTD(), liveMi=L.active?L.mi:0;                       // fan fade driven by LIVE runner distance
+  const up=trackPoint((L.active?lapFrac(L.mi):0) + fanFrac(0, liveMi), LANES[0].R, LANES[0].S);
+  const cpts=(CHASE.pacers||[]).map((p,i)=>{ const Ln=LANES[i+1]||LANES[3];
+    return trackPoint((L.active?lapFrac(chaserDistMi(p,L.el)):0) + fanFrac(i+1, liveMi), Ln.R, Ln.S); });
+  return {up, cpts, live:L}; }
+function positionPucks(){     // move existing pucks only (no DOM churn, no <img> reload) -- called every frame
+  const box=document.getElementById("pucks"); if(!box||!box.children.length) return;
+  const r=computePuckPositions(), nodes=box.children;
+  if(nodes[0]){ nodes[0].style.left=(r.up[0]/10).toFixed(2)+'%'; nodes[0].style.top=(r.up[1]/6).toFixed(2)+'%'; }
+  r.cpts.forEach((pt,i)=>{ const el=nodes[i+1]; if(el){ el.style.left=(pt[0]/10).toFixed(2)+'%'; el.style.top=(pt[1]/6).toFixed(2)+'%'; } });
+  if(r.live.active){ const f=r.live.mi/LAP_MI; setLaneProg(f-Math.floor(f)); }   // sweep glides with the runner too
+}
+function renderTrackPucks(){  // rebuild DOM only when the lineup changes; then (re)place the pucks
+  const box=document.getElementById("pucks"); if(!box) return;
+  ensureChaserAvatars();
+  const u=(USERS.find(x=>x.user_id===CHASE.userId))||{default_avatar_id:(CHASE.userId||"guest")};
+  const sig=u.default_avatar_id+"|"+(CHASE.pacers||[]).map(p=>p.avatar+":"+p.kind+":"+(p.pace||0)+":"+(p.workoutId||"")).join(",");
+  if(sig!==PUCK_SIG){
+    const r=computePuckPositions(), cols=chaserColors(), uc=avatarColor(u.default_avatar_id);
+    const lp=document.getElementById("laneProg"); if(lp) lp.setAttribute("stroke", "#3b82f6");  // user trail = fixed thick blue, not avatar-tinted
+    let html='<div class="puck user" style="left:'+(r.up[0]/10).toFixed(2)+'%;top:'+(r.up[1]/6).toFixed(2)
+      +'%;z-index:40;box-shadow:0 0 0 1.5px '+uc+',0 0 8px 0 '+uc+',0 4px 10px rgba(0,0,0,.4)"><img style="'+puckImgStyle(u.default_avatar_id)+'" src="'+avatarSrc(u.default_avatar_id)+'" onerror="this.src=\'logo.svg\'"></div>';
+    (CHASE.pacers||[]).forEach((p,i)=>{
+      const col=cols[i]||"#888", pt=r.cpts[i], av=p.avatar?avatarSrc(p.avatar):"logo.svg";
+      html+='<div class="puck pacer" style="left:'+(pt[0]/10).toFixed(2)+'%;top:'+(pt[1]/6).toFixed(2)
+        +'%;z-index:'+(30-i*10)+';box-shadow:0 0 0 1.5px '+col+',0 0 8px 0 '+col+',0 4px 10px rgba(0,0,0,.4)">'
+        +'<img'+(p.avatar?(' style="'+puckImgStyle(p.avatar)+'"'):'')+' src="'+av+'" onerror="this.src=\'logo.svg\'"></div>';
+    });
+    box.innerHTML=html; PUCK_SIG=sig;
+    renderLaneGuides(); renderChaserKey();
+  }
+  positionPucks();            // place immediately; the rAF loop keeps them gliding while active
+}
+let _trackRAF=0;
+function trackTick(){ if(TRACK_DATA.active) positionPucks(); _trackRAF=requestAnimationFrame(trackTick); }
+if(!_trackRAF) _trackRAF=requestAnimationFrame(trackTick);
+// dashed lane guide per occupied lane, colored to match the icon running on it (user red, chasers by lane color)
+function laneRect(R,S,col){ const x=500-(S+R), y=300-R, w=2*(S+R), h=2*R;
+  return '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+R+'" ry="'+R
+    +'" fill="none" stroke="'+col+'" stroke-width="3" stroke-dasharray="3 12" stroke-linecap="round" opacity=".9"/>'; }
+function renderLaneGuides(){
+  const g=document.getElementById("laneGuides"); if(!g) return;
+  const cols=chaserColors();
+  const u=(USERS.find(x=>x.user_id===CHASE.userId))||{default_avatar_id:(CHASE.userId||"guest")};
+  let s=laneRect(LANES[0].R, LANES[0].S, avatarColor(u.default_avatar_id));
+  (CHASE.pacers||[]).forEach((p,i)=>{ const L=LANES[i+1]||LANES[3]; s+=laneRect(L.R, L.S, cols[i]||"#888"); });
+  g.innerHTML=s;
+}
+// legend under the track: inside->outside, avatar icon in its lane color + a one-line description
+function chaserKeyLabel(p){
+  if(p.kind==="past"){
+    if(!p.workoutId){ const u=USERS.find(x=>x.user_id===p.userId); return (u?esc(u.display_name):"Past run")+" — pick a run"; }
+    const mi=(+p.miles||0).toFixed(1);
+    const date=new Date((p.startedAt||0)*1000).toLocaleDateString("en-US",{month:"short",day:"numeric"});
+    return mi+" mi · "+mileTime(p.pace)+" /mi · "+date;   // avg pace over the whole run
+  }
+  return "Pacer · "+mileTime(p.pace)+" /mi";
+}
+function renderChaserKey(){
+  const box=document.getElementById("chaserKey"); if(!box) return;
+  let s='';   // the live runner is identified by the top-left profile; the key lists only the pacers
+  const cols=chaserColors();
+  (CHASE.pacers||[]).forEach((p,i)=>{
+    const col=cols[i]||"#888", av=p.avatar?avatarSrc(p.avatar):"logo.svg";
+    s+='<div class="ck-row" style="border-left-color:'+col+'"><span class="ck-badge" style="box-shadow:0 0 0 1.5px '+col+'"><img src="'+av
+      +'" onerror="this.src=\'logo.svg\'"></span><span class="ck-txt">'+chaserKeyLabel(p)+'</span></div>';
+  });
+  box.innerHTML=s;
+}
+// Lane-1 (live runner) progress sweep: a polyline tracing the innermost lane, CCW from the
+// bottom-right START/FINISH, drawn only up to the runner's current position behind the badge.
+function buildLaneProgPath(){
+  const el=document.getElementById("laneProg"); if(!el) return;
+  const L=LANES[0]; let d="";
+  for(let k=0;k<=160;k++){ const pt=trackPoint(k/160, L.R, L.S); d+=(k?"L":"M")+pt[0].toFixed(1)+" "+pt[1].toFixed(1)+" "; }
+  el.setAttribute("d", d.trim());
+}
+function setLaneProg(frac){
+  const el=document.getElementById("laneProg"); if(!el) return;
+  el.setAttribute("stroke-dasharray", Math.round(Math.max(0,Math.min(1,frac||0))*1000)+" 1000");
+}
+function secs(t){ if(t.elapsed_s!=null) return +t.elapsed_s;
+  if(typeof t.time==="string"){ const p=t.time.split(":").map(Number);
+    return p.length===3?p[0]*3600+p[1]*60+p[2]:p.length===2?p[0]*60+p[1]:0; } return 0; }
+function mmss(s){ s=Math.max(0,Math.floor(s)); return Math.floor(s/60)+":"+String(s%60).padStart(2,"0"); }
+
+async function poll(){
+  try{
+    const r = await fetch("/api/state",{cache:"no-store"});
+    const s = await r.json();
+    $("#connDot").className="dot ok";
+    $("#lampBtn").classList.toggle("on", s.lamp===true);
+  }catch(e){
+    $("#connDot").className="dot bad";
+  }
+}
+let WK_STATE = "idle";   // workout state from server: idle | running | paused | finished
+let SAVE_USER = "runner_one";   // user the finish card will save the run under
+let LAST_SUMMARY = null;            // most recent finished-run summary (for saving)
+let resumePending = 0;              // timestamp of an on-screen Resume tap; hides the pause card until the belt catches
+function initFinishCard(s){
+  const mi=(+s.distance||0).toFixed(1);
+  const dur=s.time || mmss(+s.elapsed_s||0);
+  const now=new Date();
+  const mon=now.toLocaleString('en-US',{month:'short'});
+  const dd=now.getDate();
+  const nm=$("#wkName"); if(nm) nm.value = mi+" mi · "+dur+" · "+mon+" "+dd;   // default: 0.0 mi · 1:32 · Dec 17
+  SAVE_USER = (typeof CHASE!=="undefined" && CHASE && CHASE.userId) ? CHASE.userId : "runner_one";
+  renderSaveUsers();
+}
+function renderSaveUsers(){
+  const c=$("#wkUsers"); if(!c) return; c.innerHTML="";
+  (typeof USERS!=="undefined"?USERS:[]).filter(u=>u.user_id!=="guest").forEach(u=>{
+    const b=document.createElement("button");
+    b.className="wk-upill"+(u.user_id===SAVE_USER?" sel":"");
+    b.textContent=u.display_name;
+    b.addEventListener("click",()=>{ SAVE_USER=u.user_id; renderSaveUsers(); });
+    c.appendChild(b);
+  });
+}
+async function saveWorkout(s){
+  if(!s) return;
+  const miles=+s.distance||0, dur=+s.elapsed_s||0, avgmph=+s.avg_speed||0;
+  if(dur<=0 && miles<=0) return;   // nothing worth saving
+  const payload={
+    title: ($("#wkName")? $("#wkName").value : "").trim(),
+    user_id: SAVE_USER,
+    distance_m: +(miles*1609.344).toFixed(2),
+    duration_sec: dur,
+    avg_speed_mps: +(avgmph*0.44704).toFixed(3),
+    avg_incline_pct: +s.max_incline||0,
+    started_at: Math.floor((s.ended_ts||(Date.now()/1000))-dur)
+  };
+  if(Array.isArray(s.checkpoints) && s.checkpoints.length) payload.checkpoints_json = s.checkpoints;  // real varied-speed profile for Past-Run chasers
+  try{ await fetch("/api/workouts",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+       toast("Saved: "+(payload.title||"workout")); }
+  catch(e){ toast("Save failed"); }
+}
+async function pollTread(){
+  try{
+    const r = await fetch("/api/treadmill",{cache:"no-store"});
+    const t = await r.json();
+    // workout state from the telemetry feed: idle | running | paused | finished
+    WK_STATE = (t && t.connected) ? (t.wk_state || "idle") : "idle";
+    // pause card: live 10:00 countdown + preserved distance/time, with Resume / Finish
+    const pOv=$("#pauseOv");
+    if(pOv){
+      const resuming = resumePending && (Date.now()-resumePending < 5000);  // just tapped Resume; wait for belt
+      if(WK_STATE==="paused" && !resuming){
+        $("#pauseCount").textContent = mmss(Math.max(0, +t.pause_remaining||0));
+        $("#pDist").textContent = (+t.distance||0).toFixed(2);
+        $("#pTime").textContent = mmss(+t.elapsed_s||0);
+        pOv.hidden=false;
+      } else pOv.hidden=true;
+    }
+    if(WK_STATE!=="paused") resumePending=0;   // belt caught (running) or ended -> clear the guard
+    // finish card: full summary, centered modal
+    const fOv=$("#finishOv");
+    if(fOv){
+      if(WK_STATE==="finished" && t.summary){
+        const s=t.summary; LAST_SUMMARY=s;
+        $("#sDist").textContent = (+s.distance||0).toFixed(2);
+        $("#sTime").textContent = s.time || mmss(+s.elapsed_s||0);
+        $("#sAvg").textContent  = (+s.avg_speed||0).toFixed(1);
+        $("#sElev").textContent = (+s.max_incline||0).toFixed(1);
+        if(fOv.hidden) initFinishCard(s);   // first show -> default name + user pills (don't clobber typing)
+        else if($("#wkUsers") && !$("#wkUsers").children.length) renderSaveUsers();   // USERS loaded after first show
+        fOv.hidden=false;
+      } else fOv.hidden=true;
+    }
+    document.body.classList.toggle("modal-open", WK_STATE==="paused" || (WK_STATE==="finished" && !!(t&&t.summary)));
+    const m = $("#metrics");
+    if(t && t.active){
+      m.classList.add("active");
+      $("#mTime").textContent    = t.time!=null ? t.time : "0:00";
+      $("#mSpeed").textContent   = t.speed!=null ? Number(t.speed).toFixed(1) : "—";
+      $("#mDist").textContent    = t.distance!=null ? Number(t.distance).toFixed(2) : "—";
+      $("#mIncline").textContent = t.incline!=null ? Number(t.incline).toFixed(1) : "—";
+      // workout track
+      const dist=+t.distance||0, el=secs(t);
+      const laps=Math.floor(dist/LAP_MI), lapNum=laps+1;
+      const prog=Math.min(1,Math.max(0,(dist-laps*LAP_MI)/LAP_MI));
+      setLaneProg(prog);
+      if(lapNum!==lapNumState){ lapNumState=lapNum; lapBaseSec=el; }
+      if($("#wLap")) $("#wLap").textContent=lapNum;
+      if($("#wLapTime")) $("#wLapTime").textContent=mmss(el-lapBaseSec);
+      if($("#wNote")) $("#wNote").textContent="";
+      TRACK_DATA={active:true, dist:dist, el:el, speed:(+t.speed||0), t0:performance.now()}; renderTrackPucks();
+    }else{
+      m.classList.remove("active");
+      lapNumState=1; lapBaseSec=0;
+      TRACK_DATA={active:false, dist:0, el:0, speed:0, t0:performance.now()}; renderTrackPucks();
+      if(t && t.connected){
+        // Reader app is live, belt just stopped/idle — show real zeros, not a canned preview.
+        $("#mTime").textContent="0:00";
+        $("#mSpeed").textContent   = t.speed!=null ? Number(t.speed).toFixed(1) : "0.0";
+        $("#mDist").textContent    = t.distance!=null ? Number(t.distance).toFixed(2) : "0.00";
+        $("#mIncline").textContent = t.incline!=null ? Number(t.incline).toFixed(1) : "0.0";
+        setLaneProg(0);
+        if($("#wLap")) $("#wLap").textContent="1";
+        if($("#wLapTime")) $("#wLapTime").textContent="0:00";
+        if($("#wNote")) $("#wNote").textContent="Connected — start walking";
+      }else{
+        $("#mTime").textContent="00:00"; $("#mSpeed").textContent="0.0";
+        $("#mDist").textContent="0.00"; $("#mIncline").textContent="0.0";
+        setLaneProg(0);
+        if($("#wLap")) $("#wLap").textContent="9";
+        if($("#wLapTime")) $("#wLapTime").textContent="1:52";
+        if($("#wNote")) $("#wNote").textContent="Preview — live data starts when you walk";
+      }
+    }
+  }catch(e){}
+}
+function clock(){ $("#clock").textContent = new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}); }
+// scale the d-pad group to fit whatever vertical room exists (cramped browser now, full screen later)
+function fitNav(){
+  const card=$(".navcard"), fit=$(".navfit"); if(!card||!fit) return;
+  fit.style.transform="scale(1)";
+  const cs=getComputedStyle(card);
+  const availH=card.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+  const availW=card.clientWidth  - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  const k=Math.min(1, availH/fit.scrollHeight, availW/fit.scrollWidth);
+  fit.style.transform="scale("+(k>0?k:1)+")";
+}
+window.addEventListener("resize", fitNav);
+window.addEventListener("load", ()=>{ fitNav(); setTimeout(fitNav,200); });
+fitNav(); setTimeout(fitNav,100); setTimeout(fitNav,500);
+setInterval(poll, 4000); poll();
+setInterval(pollTread, 1000); pollTread();
+// ---- workout session (no belt actuation: the treadmill is driven by its own
+// physical controls). Only two non-belt transitions exist: finalize the summary
+// now ("finish"), or clear the summary card ("dismiss").
+async function session(action){
+  try{ await fetch("/api/treadmill/session",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action})}); }
+  catch(e){}
+}
+setInterval(clock, 1000); clock();
+
+// daily welcome message — one per calendar day; changes each day, no rotation
+const WELCOME = [
+  "Welcome back 👋",
+  "You're going to crush it today 💪",
+  "Let's go — you're unstoppable",
+  "Strong is a choice. Make it.",
+  "Coolest one in the gym? That's you.",
+  "One step at a time — you've got this.",
+  "Every mile is a win.",
+  "You're built different. Prove it today.",
+  "Showing up is half the battle. Nice work.",
+  "Future you is already thanking you.",
+  "Let's make today count.",
+  "Strong body, strong mind. Go get it.",
+  "You've got another great one in you.",
+  "Progress, not perfection. Keep going."
+];
+(function(){ const el=$("#wmsg"); if(!el) return;
+  const now=new Date();
+  const dayNum=Math.floor((now - new Date(now.getFullYear(),0,0)) / 86400000); // day-of-year
+  el.textContent = WELCOME[dayNum % WELCOME.length]; })();
+
+// pause/finish card buttons (session transitions only; nothing drives the belt)
+async function doFinishSave(){ await saveWorkout(LAST_SUMMARY); session("dismiss"); $("#finishOv").hidden=true; }
+function wireCardButtons(){
+  const r=$("#btnResume"); if(r) r.addEventListener("click", ()=>{ resumePending=Date.now(); $("#pauseOv").hidden=true; });   // keep walking; telemetry resumes the run
+  const e=$("#btnEnd");    if(e) e.addEventListener("click", ()=>{ session("finish"); });               // -> summary card
+  const d=$("#btnDone");   if(d) d.addEventListener("click", doFinishSave);
+  const dc=$("#btnDiscard"); if(dc) dc.addEventListener("click", ()=>{ session("dismiss"); $("#finishOv").hidden=true; });   // close WITHOUT saving to SQLite
+  const nm=$("#wkName");   if(nm){ nm.addEventListener("focus", function(){ this.select(); const o=$("#finishOv"); if(o) o.classList.add("kb"); });   // tap -> select all, keyboard up, lift card
+                                   nm.addEventListener("blur",  function(){ const o=$("#finishOv"); if(o) o.classList.remove("kb"); });
+                                   nm.addEventListener("keydown", function(ev){ if(ev.key==="Enter"||ev.keyCode===13){ ev.preventDefault(); this.blur(); doFinishSave(); } }); }  // keyboard arrow/Enter = save
+}
+// the overlay markup is parsed AFTER this <script>, so wait for DOM-ready before querying those buttons
+if(document.readyState==="loading") document.addEventListener("DOMContentLoaded", wireCardButtons); else wireCardButtons();
+
+// ---- pull-to-refresh (kiosk reload gesture: pull down from the top) ----
+(function(){
+  const ind=document.createElement("div");
+  ind.id="ptr"; ind.textContent="↓ Pull to refresh";
+  ind.style.cssText="position:fixed;top:0;left:50%;z-index:300;padding:9px 18px;"+
+    "border-radius:0 0 14px 14px;background:var(--accent);color:#fff;font-size:14px;font-weight:700;"+
+    "letter-spacing:.3px;box-shadow:0 6px 16px rgba(0,0,0,.4);transition:transform .16s ease;"+
+    "pointer-events:none;transform:translate(-50%,-120%)";
+  document.body.appendChild(ind);
+  let startY=0, pulling=false, armed=false;
+  const START_ZONE=140, THRESH=95;
+  addEventListener("touchstart",e=>{ if(e.touches.length!==1) return;
+    const y=e.touches[0].clientY; if(y<=START_ZONE){ startY=y; pulling=true; armed=false; } },{passive:true});
+  addEventListener("touchmove",e=>{ if(!pulling) return;
+    const dy=e.touches[0].clientY-startY;
+    if(dy<=0){ ind.style.transform="translate(-50%,-120%)"; armed=false; return; }
+    armed = dy>=THRESH;
+    ind.textContent = armed ? "⟳ Release to refresh" : "↓ Pull to refresh";
+    ind.style.transform="translate(-50%,"+(Math.min(dy,THRESH+40)-THRESH-8)+"px)"; },{passive:true});
+  function end(){ if(!pulling) return; pulling=false;
+    ind.style.transform="translate(-50%,-120%)"; if(armed){ armed=false; location.reload(); } }
+  addEventListener("touchend",end,{passive:true}); addEventListener("touchcancel",end,{passive:true});
+})();
+
+// ===== Chasing setup (user select, chase mode, pacing) =====
+let CHASE = (()=>{ try{ return JSON.parse(localStorage.getItem("chase")) || {}; }catch(e){ return {}; } })();
+if(!CHASE.userId) CHASE.userId = "runner_one";
+if(!Array.isArray(CHASE.pacers)){                      // migrate old {mode,mph,cmp} -> per-lane pacers
+  const n = Math.max(0, Math.min(2, CHASE.cmp || 1)), mph = +CHASE.mph || 6.0;
+  CHASE.pacers = []; for(let i=0;i<n;i++) CHASE.pacers.push({pace: mph});
+}
+["mode","mph","cmp","workoutId"].forEach(k=>delete CHASE[k]);
+if(CHASE.pacers.length>2) CHASE.pacers = CHASE.pacers.slice(0,2);   // hard cap: you + 2 chasers = 3 lanes
+// each pacer: {kind:"pace"|"past", pace, userId, workoutId, title, avatar}
+CHASE.pacers = CHASE.pacers.map(p=>({ kind: p.kind||"pace", pace: +p.pace||6.0,
+  userId: p.userId||null, workoutId: p.workoutId||null, title: p.title||null, avatar: p.avatar||null }));
+// Each runner's lane line + ring color is pulled from a color in their own icon.
+const AVATAR_COLOR = {
+  running_man:"#2563EB", fit_woman:"#D6246E", winged_shoe:"#F59E0B",
+  peregrine_falcon:"#3E4C7A", greyhound:"#E2561B", stallion:"#E0312E",
+  ostrich:"#E5317C", bumblebee:"#F5B301", fighter_jet:"#7C8794", turtle:"#3F7D3A",
+  flash:"#FACC15", sports_car:"#E01F26", audi_s5:"#6B7280", mercedes_gle:"#454E66",
+  bodybuilder:"#2E3A5E", cat:"#F97316", dragonfly:"#14B8A6"
+};
+function avatarColor(id){ return AVATAR_COLOR[id] || "#888"; }
+function chaserColors(){ return (CHASE.pacers||[]).map(p=>avatarColor(p.avatar)); }
+// Per-avatar size trim so every icon reads about the same on the track (art fills its 256px canvas
+// differently). Base puck art = 132% of the disc; <1 shrinks, >1 grows (may spill a touch past the disc).
+const AVATAR_SCALE = { peregrine_falcon:0.90, mercedes_gle:1.16, audi_s5:1.16, sports_car:1.12, fighter_jet:1.08, running_man:1.05 };
+function avatarScale(id){ return AVATAR_SCALE[id] || 1; }
+function puckImgStyle(id){ const p=Math.round(132*avatarScale(id)); return 'width:'+p+'%;height:'+p+'%'; }
+// Avatars that read as near-monochrome (navy / gray). Rule: at most ONE of these on the track at once.
+const MONO = new Set(["peregrine_falcon","fighter_jet","audi_s5","mercedes_gle","bodybuilder"]);
+function isMono(id){ return MONO.has(id); }
+let USERS=[], PACERS=[], RUNS_CACHE={}, TELE_CACHE={};
+async function fetchUserRuns(uid){
+  if(RUNS_CACHE[uid]) return RUNS_CACHE[uid];
+  try{ RUNS_CACHE[uid] = await (await fetch("/api/workouts?user_id="+encodeURIComponent(uid),{cache:"no-store"})).json() || []; }
+  catch(e){ RUNS_CACHE[uid]=[]; }
+  return RUNS_CACHE[uid];
+}
+// Past-Run chaser: fetch the saved run's delta-compressed telemetry once, then interpolate live.
+async function fetchTele(wid){
+  if(!wid || TELE_CACHE[wid]) return TELE_CACHE[wid];
+  try{ TELE_CACHE[wid] = await (await fetch("/api/workouts/"+encodeURIComponent(wid)+"/telemetry",{cache:"no-store"})).json(); }
+  catch(e){ TELE_CACHE[wid]=null; }
+  if(typeof renderTrackPucks==="function") renderTrackPucks();
+  return TELE_CACHE[wid];
+}
+// distance (miles) a past run had reached at elapsed seconds t, by binary-search + linear interp
+function chaserMilesAt(tele, tSec){
+  const cps = tele && tele.checkpoints; if(!cps || !cps.length) return 0;
+  const tms = tSec*1000;
+  if(tms <= cps[0][0]) return cps[0][1]/1609.344;
+  if(tms >= cps[cps.length-1][0]) return (+tele.distance_m||cps[cps.length-1][1])/1609.344;  // clamp: finished
+  let lo=0, hi=cps.length-1;
+  while(lo+1 < hi){ const mid=(lo+hi)>>1; if(cps[mid][0] <= tms) lo=mid; else hi=mid; }
+  const a=cps[lo], b=cps[hi], f=(tms-a[0])/((b[0]-a[0])||1);
+  return (a[1] + f*(b[1]-a[1]))/1609.344;
+}
+function mmPerMile(mph){ if(mph<=0) return "--:--"; const s=3600/mph, m=Math.floor(s/60), ss=Math.round(s%60);
+  return m+":"+String(ss).padStart(2,"0")+" /mi"; }
+function mileTime(mph){ if(mph<=0) return "--:--"; const s=Math.round(3600/mph); return Math.floor(s/60)+":"+String(s%60).padStart(2,"0"); }
+function paceStyle(mph){
+  if(mph<3.2) return "Slow walk"; if(mph<4.0) return "Walk"; if(mph<4.8) return "Brisk walk";
+  if(mph<6.2) return "Easy jog";  if(mph<7.2) return "Jog";  if(mph<8.3) return "Run";
+  if(mph<9.6) return "Fast run";  return "Sprint"; }
+async function loadChaseData(){
+  try{ USERS=await (await fetch("/api/users",{cache:"no-store"})).json(); }catch(e){ USERS=[]; }
+  try{ PACERS=await (await fetch("/api/pacers",{cache:"no-store"})).json(); }catch(e){ PACERS=[]; } }
+// ---- Who's Running + avatar picker (left pill) ----
+const AVATARS=["running_man","fit_woman","winged_shoe","peregrine_falcon","greyhound","stallion","ostrich","bumblebee","fighter_jet","turtle","flash","sports_car","audi_s5","mercedes_gle","bodybuilder","cat","dragonfly"];
+function avatarSrc(id){ return "/assets/avatars/"+id+".png"; }
+function openRunner(){ renderRunner(); $("#runnerOv").hidden=false; }
+function closeRunner(){ $("#runnerOv").hidden=true; }
+function renderRunner(){
+  const uc=$("#runnerUsers");
+  if(uc){ uc.innerHTML="";
+    USERS.forEach(u=>{ const b=document.createElement("button"); b.className="uchip"+(u.user_id===CHASE.userId?" sel":"");
+      b.innerHTML='<img class="uav" src="'+avatarSrc(u.default_avatar_id)+'" onerror="this.style.display=\'none\'">'+u.display_name;
+      b.onclick=()=>{ CHASE.userId=u.user_id; activeUser=u.user_id; renderRunner(); applyChase(); }; uc.appendChild(b); });
+    const add=document.createElement("button"); add.className="uchip"; add.textContent="＋ Add"; add.onclick=addUser; uc.appendChild(add); }
+  const u=USERS.find(x=>x.user_id===CHASE.userId)||{default_avatar_id:"guest"};
+  const pv=$("#avPreviewImg"); if(pv){ pv.onerror=function(){ this.src="logo.svg"; }; pv.src=avatarSrc(u.default_avatar_id); }
+  const g=$("#avGrid"); if(g){ g.innerHTML="";
+    AVATARS.forEach(id=>{ const b=document.createElement("button");
+      b.className="av-opt"+(id===u.default_avatar_id?" sel":"");
+      b.innerHTML='<img src="'+avatarSrc(id)+'" alt="">'; b.onclick=()=>saveAvatar(id); g.appendChild(b); }); }
+}
+async function saveAvatar(id){
+  const uid=CHASE.userId;
+  try{ await fetch("/api/users/"+encodeURIComponent(uid)+"/preferences",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({default_avatar_id:id})});
+    const u=USERS.find(x=>x.user_id===uid); if(u) u.default_avatar_id=id; renderRunner(); applyChase(); }
+  catch(e){ toast("avatar save failed"); }
+}
+function openChase(){ renderChase(); $("#chaseOv").hidden=false; }
+function closeChase(){ $("#chaseOv").hidden=true; }
+function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+let OPEN_RUNS={};
+function renderChase(){
+  const n=CHASE.pacers.length;
+  ensureChaserAvatars();
+  const cl=$("#cmpLbl"); if(cl) cl.textContent = n===0 ? "0 chasers (solo)" : (n===1 ? "1 chaser" : (n+" chasers"));
+  const others = USERS.filter(u=>(u.user_id!=="guest" && (u.display_name||"").toLowerCase()!=="guest"));
+  const lr=$("#laneRows"); if(lr){ lr.innerHTML="";
+    if(n===0) lr.innerHTML='<div class="lane-empty">Solo run — just you on the track. Tap ＋ above to add a chaser.</div>';
+    const cols=chaserColors();
+    CHASE.pacers.forEach((p,i)=>{
+      const col=cols[i]||"#888";
+      let modeOpts='<option value="pace"'+(p.kind==="pace"?" selected":"")+'>Pacer — Set Pace</option>';
+      others.forEach(u=>{ modeOpts+='<option value="past:'+u.user_id+'"'+((p.kind==="past"&&p.userId===u.user_id)?" selected":"")+'>'+esc(u.display_name)+' — Past Run</option>'; });
+      let body;
+      if(p.kind==="past"){
+        const runs=RUNS_CACHE[p.userId];
+        let selLbl=null;
+        if(p.workoutId && runs){ const sw=runs.find(x=>x.workout_id===p.workoutId);
+          if(sw){ selLbl=(sw.distance_m/1609.34).toFixed(2)+' mi · '+mmss(sw.duration_sec||0)+' · '+(sw.avg_speed_mps*2.236936).toFixed(1)+' mph · '+new Date((sw.started_at||0)*1000).toLocaleDateString("en-US",{month:"short",day:"numeric"}); } }
+        let listHtml='';
+        if(OPEN_RUNS[i]){
+          let runHtml;
+          if(!runs){ runHtml='<div class="lane-runs-msg">Loading runs…</div>'; if(p.userId) fetchUserRuns(p.userId).then(()=>renderChase()); }
+          else if(!runs.length){ runHtml='<div class="lane-runs-msg">No saved runs yet</div>'; }
+          else { runHtml=runs.map(w=>{
+              const mi=(w.distance_m/1609.34).toFixed(2), mph=(w.avg_speed_mps*2.236936).toFixed(1), dur=mmss(w.duration_sec||0);
+              const date=new Date((w.started_at||0)*1000).toLocaleDateString("en-US",{month:"short",day:"numeric"});
+              const lbl=mi+' mi · '+dur+' · '+mph+' mph · '+date;
+              return '<div class="run-row'+(w.workout_id===p.workoutId?' sel':'')+'" data-i="'+i+'" data-wid="'+esc(w.workout_id)+'">'
+                + '<span class="run-pick">'+esc(lbl)+'</span>'
+                + '<button class="run-trash" aria-label="Delete run">🗑</button>'
+                + '<span class="run-confirm" hidden><button class="run-del">Delete</button><button class="run-cancel">Cancel</button></span>'
+                + '</div>'; }).join(''); }
+          listHtml='<div class="run-ov" data-closeruns="'+i+'"><div class="run-pop">'   // centered popover window in front, not a squeezed side list
+            +'<div class="run-pop-h"><span class="run-pop-t">Choose a past run</span><button class="run-pop-x" data-closeruns="'+i+'" aria-label="Close">✕</button></div>'
+            +'<div class="lane-runs" data-i="'+i+'">'+runHtml+'</div>'
+            +'</div></div>';
+        }
+        body='<button class="lane-runbtn'+(OPEN_RUNS[i]?' open':'')+'" data-openruns="'+i+'"><span class="lrb-lbl">'+(selLbl?esc(selLbl):'Choose a past run')+'</span><span class="lrb-car">▾</span></button>'+listHtml;
+      } else {
+        let jumpOpts='';
+        for(let s=50;s<=120;s+=5){ const v=(s/10).toFixed(1); jumpOpts+='<option value="'+v+'"'+(Math.abs(s/10-p.pace)<0.05?" selected":"")+'>'+v+' mph</option>'; }
+        body='<select class="lane-jump" data-i="'+i+'" title="Jump to speed">'+jumpOpts+'</select>'   // mph on the LEFT
+          +'<div class="pstepper">'   // − value + grouped, centered under the Pacer dropdown
+          +'<button class="pstep" data-i="'+i+'" data-d="-0.1" aria-label="Slower">−</button>'
+          +'<span class="pval"><b class="pv-mile">'+mileTime(p.pace)+' min/mi</b> <span class="pv-mph">('+(+p.pace).toFixed(1)+' mph)</span></span>'
+          +'<button class="pstep" data-i="'+i+'" data-d="0.1" aria-label="Faster">＋</button>'
+          +'</div>';
+      }
+      const row=document.createElement("div"); row.className="lane-row";
+      const bav = p.avatar ? avatarSrc(p.avatar) : "logo.svg";
+      const isPast = (p.kind==="past");
+      const delHtml='<button class="lane-del" data-del="'+i+'">Delete</button>';
+      row.innerHTML='<div class="lane-head"><span class="lane-id"><span class="lane-badge" style="box-shadow:0 0 0 1.5px '+col+'"><img src="'+bav+'" onerror="this.src=\'logo.svg\'"></span>'
+        +'<span class="lane-name">Chaser '+(i+1)+'</span></span>'
+        +'<select class="lane-mode" data-i="'+i+'">'+modeOpts+'</select></div>'
+        +'<div class="lane-body'+(isPast?" past":" pace")+'">'+body+delHtml+'</div>';   // Delete rides on the controls row, bottom-right, for both pace and past
+      lr.appendChild(row);
+    });
+  }
+  const go=$("#chaseGo"); if(go) go.textContent = n>0 ? "Start Chasing ▶" : "Solo Run ▶"; }
+async function addUser(){ const name=prompt("New user name?"); if(!name) return;
+  try{ const r=await (await fetch("/api/users",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:name})})).json();
+    await loadChaseData(); if(r && r.user_id){ CHASE.userId=r.user_id; activeUser=r.user_id; } renderRunner(); applyChase(); }catch(e){ toast("add user failed"); } }
+async function loadPast(){ const pl=$("#pastList"); pl.textContent="Loading…";
+  try{ const ws=await (await fetch("/api/workouts?user_id="+encodeURIComponent(CHASE.userId),{cache:"no-store"})).json();
+    pl.innerHTML=""; if(!ws||!ws.length){ pl.textContent="No saved runs for this user yet."; return; }
+    ws.slice(0,8).forEach(w=>{ const mi=(w.distance_m/1609.34).toFixed(2), mph=(w.avg_speed_mps*2.236936).toFixed(1);
+      const it=document.createElement("div"); it.className="past-item"+(w.workout_id===CHASE.workoutId?" sel":"");
+      it.innerHTML="<span>"+mi+" mi · "+mph+" mph</span><span class=\"cdim\">"+new Date(w.started_at*1000).toLocaleDateString()+"</span>";
+      it.onclick=()=>{ CHASE.workoutId=w.workout_id; renderChase(); }; pl.appendChild(it); });
+  }catch(e){ pl.textContent="Could not load runs."; } }
+function applyChase(){
+  const u=USERS.find(x=>x.user_id===CHASE.userId)||{display_name:"Runner",default_avatar_id:"guest"};
+  const an=$("#avatarName"); if(an) an.textContent=(u.display_name||"Runner");
+  const ai=$("#avatarImg"); if(ai){ ai.onerror=function(){ this.src="logo.svg"; }; ai.src=avatarSrc(u.default_avatar_id); }
+  const n=CHASE.pacers.length; const gc=$("#ghostCount"); if(gc) gc.textContent = n===0 ? "Chasers" : ("Chasers ("+n+")");
+  const cg=$("#chipGhosts"); if(cg) cg.classList.toggle("armed", n>0);   // tint the pill when chasers are armed
+  const pp=$("#pacePill"); if(pp) pp.textContent = n>0 ? (n+" chaser"+(n>1?"s":"")+" on the track") : "Solo run";
+  const un=$("#userPuck"); if(un){ un.onerror=function(){ this.src="logo.svg"; }; un.src=avatarSrc(u.default_avatar_id); }
+  (CHASE.pacers||[]).forEach(p=>{ if(p.kind==="past" && p.workoutId && !TELE_CACHE[p.workoutId]) fetchTele(p.workoutId); });
+  if(typeof renderTrackPucks==="function") renderTrackPucks(); }
+$("#chaseClose").addEventListener("click", closeChase);
+$("#chaseOv").addEventListener("click", e=>{ if(e.target.id==="chaseOv") closeChase(); });
+$("#runnerClose").addEventListener("click", closeRunner);
+$("#runnerDone").addEventListener("click", ()=>{ localStorage.setItem("chase",JSON.stringify(CHASE)); applyChase(); closeRunner(); });
+$("#runnerOv").addEventListener("click", e=>{ if(e.target.id==="runnerOv") closeRunner(); });
+document.querySelectorAll(".cmp-step").forEach(s=>s.addEventListener("click",()=>{
+  const d=parseInt(s.dataset.d);
+  if(d>0 && CHASE.pacers.length<2){ const last=CHASE.pacers[CHASE.pacers.length-1];
+    CHASE.pacers.push({kind:"pace", pace: last?last.pace:6.0, userId:null, workoutId:null, title:null}); }
+  else if(d<0 && CHASE.pacers.length>0){ CHASE.pacers.pop(); }
+  renderChase(); }));
+{ const lr=$("#laneRows"); if(lr){
+  lr.addEventListener("click", e=>{
+    const ob=e.target.closest(".lane-runbtn");
+    if(ob){ const oi=+ob.dataset.openruns; OPEN_RUNS[oi]=!OPEN_RUNS[oi];
+      const pp=CHASE.pacers[oi];
+      if(OPEN_RUNS[oi] && pp && pp.userId && !RUNS_CACHE[pp.userId]) fetchUserRuns(pp.userId).then(()=>renderChase());
+      renderChase(); return; }
+    const del=e.target.closest(".lane-del");
+    if(del){ const di=+del.dataset.del; if(di>=0 && di<CHASE.pacers.length){ CHASE.pacers.splice(di,1); renderChase(); } return; }
+    const rx=e.target.closest(".run-pop-x");                         // X on the popover -> close it
+    if(rx){ const ci=+rx.dataset.closeruns; OPEN_RUNS[ci]=false; renderChase(); return; }
+    if(e.target.classList.contains("run-ov")){ const ci=+e.target.dataset.closeruns; OPEN_RUNS[ci]=false; renderChase(); return; }   // tap backdrop -> close
+    const rt=e.target.closest(".run-trash");                         // trash -> reveal inline Delete / Cancel
+    if(rt){ const row=rt.closest(".run-row"); if(row){ row.querySelector(".run-pick").style.display="none"; rt.style.display="none"; const cf=row.querySelector(".run-confirm"); if(cf) cf.hidden=false; } return; }
+    const rc=e.target.closest(".run-cancel");                        // cancel -> back to the normal row
+    if(rc){ const row=rc.closest(".run-row"); if(row){ const cf=row.querySelector(".run-confirm"); if(cf) cf.hidden=true; const pk=row.querySelector(".run-pick"); if(pk) pk.style.display=""; const tr=row.querySelector(".run-trash"); if(tr) tr.style.display=""; } return; }
+    const rd=e.target.closest(".run-del");                           // confirm -> DELETE the workout
+    if(rd){ const row=rd.closest(".run-row"); if(!row) return; const wid=row.dataset.wid, ii=+row.dataset.i, p=CHASE.pacers[ii];
+      rd.textContent="…"; rd.disabled=true;
+      fetch("/api/workouts/"+encodeURIComponent(wid),{method:"DELETE"}).then(r=>r.json()).then(()=>{
+        const uid=p?p.userId:null;
+        if(uid && RUNS_CACHE[uid]) RUNS_CACHE[uid]=RUNS_CACHE[uid].filter(x=>x.workout_id!==wid);
+        if(p && p.workoutId===wid){ p.workoutId=null; p.title=null; }
+        renderChase(); if(typeof renderTrackPucks==="function") renderTrackPucks(); toast("Run deleted");
+      }).catch(()=>{ toast("Delete failed"); rd.textContent="Delete"; rd.disabled=false; });
+      return; }
+    const rp=e.target.closest(".run-pick");                          // tap a row -> select that run for this lane
+    if(rp){ const row=rp.closest(".run-row"); if(!row) return; const wid=row.dataset.wid, ii=+row.dataset.i, p=CHASE.pacers[ii]; if(!p) return;
+      OPEN_RUNS[ii]=false; p.workoutId=wid; const w=(RUNS_CACHE[p.userId]||[]).find(x=>x.workout_id===wid);
+      if(w){ p.title=w.title||null; p.pace=+(w.avg_speed_mps*2.236936).toFixed(1); p.miles=+(w.distance_m/1609.34).toFixed(2); p.startedAt=w.started_at||0; }
+      fetchTele(wid); renderChase(); if(typeof renderTrackPucks==="function") renderTrackPucks(); return; }
+    const b=e.target.closest(".pstep"); if(!b) return;
+    const i=+b.dataset.i, d=parseFloat(b.dataset.d); if(!CHASE.pacers[i]) return;
+    CHASE.pacers[i].pace = Math.max(1.0, Math.min(12.0, +(CHASE.pacers[i].pace + d).toFixed(1))); renderChase(); });
+  lr.addEventListener("change", async e=>{
+    const t=e.target, i=+t.dataset.i, p=CHASE.pacers[i]; if(!p) return;
+    if(t.classList.contains("lane-mode")){
+      const v=t.value;
+      if(v==="pace"){ p.kind="pace"; p.userId=null; p.workoutId=null; p.title=null; renderChase(); }
+      else { const uid=v.slice(5); p.kind="past"; p.userId=uid; p.workoutId=null; p.title=null; OPEN_RUNS[i]=true; renderChase(); await fetchUserRuns(uid); renderChase(); }
+    } else if(t.classList.contains("lane-jump")){
+      p.pace = Math.max(1.0, Math.min(12.0, +parseFloat(t.value).toFixed(1))); renderChase();
+    }
+  });
+} }
+$("#chaseGo").addEventListener("click",()=>{ localStorage.setItem("chase",JSON.stringify(CHASE)); applyChase(); closeChase(); toast(CHASE.pacers.length?"Chase set":"Solo run set"); });
+{ const e=$("#chipAvatar"); if(e) e.addEventListener("click", openRunner); }   // left pill -> Who's Running + avatar
+{ const e=$("#chipGhosts"); if(e) e.addEventListener("click", openChase); }    // right pill -> Chasing Setup
+buildLaneProgPath();
+(async()=>{ await loadChaseData(); if(CHASE.userId) activeUser=CHASE.userId; ensureChaserAvatars(); applyChase(); })();
+</script>
+<div class="wk-ov" id="pauseOv" hidden>
+  <div class="wk-card">
+    <img class="wk-logo" src="/logo.svg" alt="">
+    <h2 class="wk-h">Paused</h2>
+    <div class="wk-sub">Resume to keep going, or finish your run</div>
+    <div class="wk-count" id="pauseCount">10:00</div>
+    <div class="wk-rows">
+      <div class="wk-row"><span class="l">Distance</span><span class="v"><span id="pDist">0.00</span><span class="u">mi</span></span></div>
+      <div class="wk-row"><span class="l">Duration</span><span class="v" id="pTime">0:00</span></div>
+    </div>
+    <div class="wk-btns">
+      <button class="wk-btn primary" id="btnResume">▶ Resume</button>
+      <button class="wk-btn gold" id="btnEnd">End</button>
+    </div>
+  </div>
+</div>
+<div class="wk-ov" id="finishOv" hidden>
+  <div class="wk-card wk-card-fin">
+    <img class="wk-logo" src="/logo.svg" alt="">
+    <h2 class="wk-h">Workout Complete</h2>
+    <div class="wk-tiles">
+      <div class="wk-tile"><span class="tl">Distance</span><span class="tv"><span id="sDist">0.00</span><span class="tu">mi</span></span></div>
+      <div class="wk-tile"><span class="tl">Duration</span><span class="tv" id="sTime">0:00</span></div>
+      <div class="wk-tile"><span class="tl">Avg Speed</span><span class="tv"><span id="sAvg">0.0</span><span class="tu">mph</span></span></div>
+      <div class="wk-tile"><span class="tl">Max Elev</span><span class="tv"><span id="sElev">0.0</span><span class="tu">%</span></span></div>
+    </div>
+    <div class="wk-label">Name this workout</div>
+    <input class="wk-name" id="wkName" type="text" enterkeyhint="done" autocomplete="off" spellcheck="false" aria-label="Workout name">
+    <div class="wk-users" id="wkUsers"></div>
+    <div class="wk-fin-actions">
+      <button class="wk-btn2 discard" id="btnDiscard">Discard</button>
+      <button class="wk-btn2 save" id="btnDone">✓ Save</button>
+    </div>
+  </div>
+</div>
+</body>
+</html>

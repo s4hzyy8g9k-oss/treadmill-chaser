@@ -1,0 +1,166 @@
+# Treadmill Chaser
+
+Turn an ordinary treadmill into a race track. Treadmill Chaser is a small, fully
+local web dashboard that reads your treadmill's live speed/incline and lets you
+**chase — or get chased by — virtual pacers and your own past runs** around an
+on‑screen track. It also offers an optional **Home Assistant tie‑in** so you can
+control the room's lights and media (and a TV remote D‑pad) right from the
+treadmill screen.
+
+No cloud. No account. Everything runs on your LAN.
+
+---
+
+> 🎥 **Demo video:** _coming soon_
+> <!-- Paste the demo video link or embed here before publishing. -->
+
+<p align="center"><img src="logo.svg" width="96" alt="Treadmill Chaser"></p>
+
+---
+
+## What it does
+
+- **Chaser race.** Pick virtual pacers (Walk → Sprint, fully configurable) and/or
+  your own saved runs, and watch yourself race them around an oval track in real
+  time. Past‑run opponents replay at the exact pace you actually ran.
+- **Live metrics.** Speed, distance, elapsed time, incline and elevation gain,
+  updated every second from the treadmill's own telemetry.
+- **Workout history.** Every run is saved to a local SQLite database with a
+  time‑weighted sparkline, automatic split classification (even / negative /
+  positive / variable) and per‑user personal‑record detection (1K, 1 mile, 5K,
+  8K, 10K).
+- **Multi‑user.** Per‑person profiles, avatars and light/dark theme.
+- **Home Assistant tie‑in (optional).** A media/lighting panel and an Apple‑TV
+  style D‑pad that call a tight, allow‑listed set of Home Assistant actions —
+  nothing else in your home is reachable through the proxy.
+
+> **Note:** This project is a **display + race + recorder**. It does **not** start,
+> stop, or change the speed of the belt — the treadmill is always driven by its
+> own physical controls. (On‑screen belt control is deliberately out of scope.)
+
+## How it works
+
+```
+  Treadmill  ──(speed/incline)──▶  Telemetry reader  ──HTTP POST──▶  server.py
+  (physical)                       (any app/device)   /ingest        │
+                                                                      │ SQLite + state machine
+  Browser / kiosk tablet  ◀────── serves index.html + JSON API ──────┘
+     (the dashboard)                                           ▲
+                                                               │ optional
+                                                   Home Assistant (lights/media)
+```
+
+- **`server.py`** is a dependency‑free Python 3 web server (standard library
+  only). It serves the dashboard, stores workouts in SQLite (WAL), runs the
+  idle → running → paused → finished workout state machine, and — if configured —
+  proxies the allow‑listed Home Assistant actions. The HA token is read from a
+  local env file and is **never** sent to the browser or written to logs.
+- **The dashboard (`index.html`)** is a single self‑contained page (no build
+  step, no framework) that polls the server and renders the track, metrics, and
+  home‑automation panel.
+- **Telemetry** arrives via `POST /api/treadmill/ingest`. *Any* app or device can
+  be the reader — see **Feeding telemetry** below. (The specific reader used on
+  the original build is hardware‑specific and is **not** included here.)
+
+### Feeding telemetry
+
+Post a JSON reading as often as you like (≈1 Hz is typical):
+
+```
+POST /api/treadmill/ingest
+Content-Type: application/json
+
+{ "kph": 8.0, "incline": 1.5, "mode": 2 }
+```
+
+- `kph` – current belt speed in km/h (the server converts to mph for display)
+- `incline` – current incline percentage
+- `mode` – optional integer status flag from your reader (0 if unused)
+
+The server integrates distance and elapsed time, records a delta‑compressed
+telemetry track, and drives the workout state machine. When the belt stops, the
+run pauses and then finalizes to a saveable summary. If no reader is posting, the
+dashboard simply shows an idle state — the chaser setup and history still work.
+
+## Hardware & software needed
+
+**Required**
+
+- A machine on your LAN to run the server (a Raspberry Pi, NAS, mini‑PC, or any
+  always‑on box). **Python 3.10+**, standard library only — no `pip install`.
+- A screen to show the dashboard: the treadmill's own browser if it has one, a
+  cheap tablet mounted on the console in kiosk mode, or any phone/laptop browser.
+- A way to read the treadmill's speed/incline and POST it to `/api/treadmill/ingest`.
+  This is the one piece that depends on your treadmill. Options include a
+  Bluetooth/FTMS bridge, a USB/serial reader, or any smart‑treadmill API — as
+  long as it can POST the small JSON payload above.
+
+**Optional**
+
+- **Home Assistant** on the same network, with a long‑lived access token, if you
+  want the lights/media/D‑pad panel. Without it, that panel is simply inert.
+
+## Setup
+
+```bash
+git clone <your-fork-url> treadmill-chaser
+cd treadmill-chaser
+
+# 1. (optional) configure — the app runs in demo mode without this
+cp config.example.json config.json       # edit ports / entities / apps
+cp .env.example .env                      # only if using Home Assistant
+
+# 2. run
+python3 server.py
+```
+
+Open `http://<server-ip>:8099/` in a browser. That's it.
+
+- **Demo mode (no config):** telemetry + the chaser race work immediately. Home
+  Assistant stays disabled until you configure it. To populate some example runs
+  so the history/past‑run chasers have data, run `python3 seed_workouts.py` while
+  the server is up.
+- **Home Assistant:** set `home_assistant.enabled` to `true` in `config.json`,
+  fill in your entity IDs and the names of three scripts (`movie_time`,
+  `all_off`, `open_app`), and put your long‑lived token in `.env`. Only the
+  entities/scripts you name are reachable.
+- **Kiosk display:** point any always‑on browser at the dashboard URL and set it
+  to stay awake. Any Android kiosk launcher or a browser in fullscreen works.
+
+### Configuration reference
+
+All settings live in `config.json` (copy from `config.example.json`):
+
+| Key | Meaning |
+| --- | --- |
+| `port` | Port the dashboard/server listens on (default `8099`). |
+| `logs_dir` | Optional directory for human‑readable per‑run JSON logs. Empty = off. |
+| `home_assistant.enabled` | Master switch for the HA proxy. |
+| `home_assistant.base_url` | Your Home Assistant URL (e.g. `http://127.0.0.1:8123`). |
+| `home_assistant.token_env_file` | Path to the env file holding `HA_TOKEN=`. |
+| `home_assistant.entities` | The lamp / Apple TV / remote / TV entity IDs. |
+| `home_assistant.scripts` | Script entity IDs for Movie Time, All Off, Open App. |
+| `home_assistant.apps` | Button label → the "source" string your Open‑App script selects. |
+
+Secrets (`.env`) and your real `config.json` are git‑ignored.
+
+## Project layout
+
+```
+server.py             # the whole backend (stdlib only)
+index.html            # the whole frontend (no build step)
+seed_workouts.py      # optional: post synthetic runs for a populated demo
+config.example.json   # copy to config.json and edit
+.env.example          # copy to .env (only for Home Assistant)
+assets/avatars/       # runner avatar art
+icons/                # app-launcher logos
+logo.svg              # placeholder brand mark — swap for your own
+```
+
+## License
+
+MIT — see [LICENSE](LICENSE).
+
+---
+
+**Built by Directive LLC** · <!-- https://your-directive-site.example --> _(site link coming soon)_

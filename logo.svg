@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Treadmill Chaser">
+  <title>Treadmill Chaser</title>
+  <!-- Neutral placeholder mark: a runner on a track ring. Swap for your own brand. -->
+  <circle cx="128" cy="128" r="120" fill="none" stroke="currentColor" stroke-width="10" opacity="0.9"/>
+  <ellipse cx="128" cy="186" rx="86" ry="22" fill="none" stroke="currentColor" stroke-width="8" opacity="0.5"/>
+  <g fill="currentColor">
+    <circle cx="150" cy="60" r="16"/>
+    <path d="M150 82
+             c-10 0 -16 6 -22 14
+             l-20 22 c-4 5 -2 12 4 14 l22 8 6 30
+             c1 8 13 7 13 -1 l-4 -34 c-1 -6 -4 -9 -9 -11 l-14 -6 12 -14
+             8 12 c3 4 7 6 12 6 l18 0 c9 0 9 -13 0 -13 l-14 0 -10 -16
+             c-4 -7 -8 -11 -16 -11 z"/>
+    <path d="M96 150 l-22 20 c-6 6 3 15 9 9 l22 -20 z" opacity="0.9"/>
+  </g>
+</svg>

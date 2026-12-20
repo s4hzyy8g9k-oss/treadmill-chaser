@@ -1,0 +1,35 @@
+{
+  "port": 8099,
+
+  "logs_dir": "",
+
+  "home_assistant": {
+    "enabled": false,
+    "base_url": "http://127.0.0.1:8123",
+    "token_env_file": "./.env",
+
+    "entities": {
+      "lamp": "switch.YOUR_LAMP",
+      "apple_tv": "media_player.YOUR_APPLE_TV",
+      "apple_tv_remote": "remote.YOUR_APPLE_TV",
+      "tv": "media_player.YOUR_TV"
+    },
+
+    "scripts": {
+      "movie_time": "script.YOUR_MOVIE_TIME_SCENE",
+      "all_off": "script.YOUR_TURN_EVERYTHING_OFF",
+      "open_app": "script.YOUR_OPEN_APP_ON_TV"
+    },
+
+    "apps": {
+      "Jellyfin": "Jellyfin",
+      "Spotify": "Spotify",
+      "Netflix": "Netflix",
+      "Disney+": "Disney+",
+      "HBO Max": "HBO Max",
+      "Prime Video": "Prime Video",
+      "YouTube": "YouTube",
+      "Peacock": "Peacock"
+    }
+  }
+}

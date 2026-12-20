@@ -1,0 +1,19 @@
+# --- secrets & local config ---
+.env
+config.json
+
+# --- runtime state (generated at run time) ---
+metrics.json
+metrics.json.tmp
+active_run.json
+treadmill_runs.db
+treadmill_runs.db-wal
+treadmill_runs.db-shm
+*.log
+
+# --- python ---
+__pycache__/
+*.pyc
+
+# --- os ---
+.DS_Store

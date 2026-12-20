@@ -1,0 +1,32 @@
+[
+  {
+    "id": "walk",
+    "label": "Walk",
+    "mph": 3.0
+  },
+  {
+    "id": "brisk",
+    "label": "Brisk Walk",
+    "mph": 4.0
+  },
+  {
+    "id": "jog",
+    "label": "Easy Jog",
+    "mph": 5.0
+  },
+  {
+    "id": "run",
+    "label": "Run",
+    "mph": 6.0
+  },
+  {
+    "id": "tempo",
+    "label": "Tempo",
+    "mph": 7.0
+  },
+  {
+    "id": "fast",
+    "label": "Fast",
+    "mph": 8.0
+  }
+]
