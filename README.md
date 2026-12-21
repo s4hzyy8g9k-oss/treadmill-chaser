@@ -12,8 +12,12 @@ No cloud. No account. Everything runs on your LAN.
 
 ---
 
-> 🎥 **Demo video:** _coming soon_
-> <!-- Paste the demo video link or embed here before publishing. -->
+> 📖 **New here? Read the [full install guide (INSTALL.md)](INSTALL.md)** — the
+> complete start‑to‑finish how‑to, including reaching the console's developer
+> screen and feeding telemetry. The quick `git clone` below is the short version.
+>
+> 🎥 **Demo video:** [▶ Watch the 1‑minute story](docs/media/treadmill-story.mp4) —
+> the slow‑reboot problem and the local dashboard/race fix, in about a minute.
 
 <p align="center"><img src="logo.svg" width="96" alt="Treadmill Chaser"></p>
 
@@ -160,6 +164,10 @@ python3 server.py
 ```
 
 Open `http://<server-ip>:8099/` in a browser. That's it.
+
+> For the complete walkthrough — reaching the console's developer screen,
+> choosing a telemetry reader, kiosk setup, and the race — see
+> **[INSTALL.md](INSTALL.md)**.
 
 - **Demo mode (no config):** telemetry + the chaser race work immediately. Home
   Assistant stays disabled until you configure it. To populate some example runs
