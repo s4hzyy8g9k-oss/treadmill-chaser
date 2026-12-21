@@ -103,15 +103,23 @@ finished state machine on its own. When the belt stops, the run finalizes into a
 saveable summary. If nothing is posting, the dashboard just shows an idle state —
 the chaser setup and history still work.
 
-**The reader I used.** On the original build I used a paid telemetry app/license
-to read the console over Bluetooth and forward it to the ingest endpoint:
+**The reader I used.** My console is a NordicTrack with an ICON **"FitPro"**
+control board, so the telemetry uses **no Bluetooth and no paid app** — it comes
+straight off the board. The reader is **FitPro Read**, a small companion app that
+runs *on the console tablet itself*: it claims the console's internal **USB link**
+to the treadmill's control board (the ICON "FitPro" HID protocol these consoles
+speak), reads live speed and incline directly, and POSTs them to
+`/api/treadmill/ingest`. **It's included in this repo under [`reader/`](reader/)** —
+build and run notes are in that folder. It's based on the open‑source FitPro
+protocol work that decodes this USB link on ICON/NordicTrack machines (strideApp,
+qdomyos‑zwift's `android-debug-fitpro-treadmill.apk`, Hyperborea). It's free and
+fully local — nothing leaves your LAN.
 
-<!-- TODO: confirm exact product name + cost before publishing. Expected: "FitPro Read" (~$?) -->
-> **[TELEMETRY APP — name + license cost to be filled in]** — a small paid app
-> that reads the treadmill's Bluetooth telemetry and posts it to
-> `/api/treadmill/ingest`. (Name and price going here once confirmed.)
+> This USB route is specific to ICON **"FitPro"** consoles and needs the console's
+> privileged/developer access with iFit disabled (Step 1). On any other treadmill,
+> use one of the generic readers below instead.
 
-You don't have to use that specific app. Other ways people feed the endpoint:
+You don't have to go the FitPro‑USB route. Other ways people feed the endpoint:
 
 - A **Bluetooth/FTMS bridge** (many modern treadmills broadcast the standard
   Fitness Machine Service; a small script can relay it).
@@ -156,9 +164,13 @@ Then open **`http://<server-ip>:8099/`** in any browser. That's the dashboard.
 ### Point the console at it
 
 Back on the console's developer screen from Step 1, set its browser (or a kiosk
-launcher) to open `http://<server-ip>:8099/` and stay awake/fullscreen. Any
-Android kiosk launcher works; so does a browser pinned in fullscreen. Because it's
-one lightweight local page, it loads instantly and has nothing to crash back to.
+launcher) to open `http://<server-ip>:8099/` and stay awake/fullscreen. On my
+build I use **Fully Kiosk Browser** for this — its paid *Plus* license (a small
+one‑time per‑device fee) is the one thing I bought for the project, and it's what
+locks the dashboard to a single, always‑on fullscreen page on the console. Any
+Android kiosk launcher works, though, and so does a browser pinned in fullscreen.
+Because it's one lightweight local page, it loads instantly and has nothing to
+crash back to.
 
 ### Set up the race
 

@@ -1,0 +1,4 @@
+build/
+debug.ks
+*.apk
+*.idsig
