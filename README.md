@@ -1,11 +1,12 @@
 # Treadmill Chaser
 
-Turn an ordinary treadmill into a race track. Treadmill Chaser is a small, fully
-local web dashboard that reads your treadmill's live speed/incline and lets you
-**chase — or get chased by — virtual pacers and your own past runs** around an
-on‑screen track. It also offers an optional **Home Assistant tie‑in** so you can
-control the room's lights and media (and a TV remote D‑pad) right from the
-treadmill screen.
+**A fast, local replacement for a slow treadmill console — that turns your runs into a race.**
+
+Treadmill Chaser is a small, fully local web dashboard that reads your treadmill's
+live speed/incline and lets you **chase — or get chased by — virtual pacers and
+your own past runs** around an on‑screen track. It also offers an optional
+**Home Assistant tie‑in** so you can control the room's lights and media (and a
+TV‑remote D‑pad) right from the treadmill screen.
 
 No cloud. No account. Everything runs on your LAN.
 
@@ -15,6 +16,49 @@ No cloud. No account. Everything runs on your LAN.
 > <!-- Paste the demo video link or embed here before publishing. -->
 
 <p align="center"><img src="logo.svg" width="96" alt="Treadmill Chaser"></p>
+
+---
+
+## The story — from a crashing console to a race track
+
+It started with a familiar annoyance that only got worse over time. An older
+NordicTrack treadmill ran everything through its stock iFit console, and that
+console had slowed to a crawl. It would **crash between runs** and refuse to come
+back without a **hard reset** — switch the treadmill off (or pull the plug), then
+sit through a **slow, roughly ten‑minute reboot** that kept trying to steer you
+into an iFit subscription before it would let you do anything. Every workout
+began with that ritual, just to reach the point where you could *walk*.
+
+The culprit turned out to be almost funny: the console's small storage was **about
+98% full of its own crash reports**, which made it slower and crash more — a loop
+quietly feeding itself.
+
+A repair call came up empty — the technician looked it over and said there was
+nothing he could do. So rather than fighting or modifying the stock software, the
+fix was to leave it alone and **put our own screen in front of it**. A small,
+always‑on computer on the home network serves a single static web page to a
+tablet mounted on the console. It reads the treadmill's live speed and incline and puts clean, instant
+metrics on screen — no accounts, no cloud, and **nothing to crash back to**.
+Because it's one lightweight page talking to a local server, it loads instantly
+and never needs a reboot. The treadmill still does the running through its own
+physical controls; this just handles the display.
+
+Once the screen was just a local web page talking to a local server, hooking it
+into **Home Assistant** was an easy win. A tight, allow‑listed control panel lets
+you dim the lights, kick off "movie time," or tap an Apple‑TV‑style D‑pad without
+stepping off the belt. Only the exact devices you name are reachable — the rest
+of the house stays untouched.
+
+Then came the fun part: turning the display into a **race**. Drop onto the
+on‑screen oval against virtual pacers (Walk through Sprint) or load your own past
+workouts. Previous runs replay at the exact pace you actually held, so you're
+chasing — or being chased by — your old self in real time. Every session writes
+straight to a local database with splits and automatic personal‑record detection.
+
+Today, Treadmill Chaser bundles all four pieces — the dashboard, the live race,
+the local run recorder, and the optional Home Assistant panel — built for our own
+hardware, then cleaned up and made generic for any treadmill that can report its
+telemetry (see **Feeding telemetry**).
 
 ---
 
@@ -57,7 +101,8 @@ No cloud. No account. Everything runs on your LAN.
   local env file and is **never** sent to the browser or written to logs.
 - **The dashboard (`index.html`)** is a single self‑contained page (no build
   step, no framework) that polls the server and renders the track, metrics, and
-  home‑automation panel.
+  home‑automation panel. Being one static page is exactly why it's fast and has
+  nothing to crash back to.
 - **Telemetry** arrives via `POST /api/treadmill/ingest`. *Any* app or device can
   be the reader — see **Feeding telemetry** below. (The specific reader used on
   the original build is hardware‑specific and is **not** included here.)
@@ -162,17 +207,25 @@ logo.svg              # placeholder brand mark — swap for your own
 The MIT license (see [LICENSE](LICENSE)) covers the **source code** of this
 project only.
 
-### Third-party trademarks
+### Third‑party trademarks
 
-The streaming-service logos under `icons/` (Netflix, Disney+, HBO Max, and
+**NordicTrack** and **iFit** are trademarks of their respective owners (ICON
+Health & Fitness, Inc.). This is an independent, unofficial project and is **not**
+affiliated with, authorized, sponsored, or endorsed by NordicTrack, iFit, or
+ICON. It does **not** modify, redistribute, or circumvent their software — it
+simply runs its own dashboard alongside a treadmill and reads live telemetry.
+Those names appear here only to describe what the project was originally built
+for.
+
+The streaming‑service logos under `icons/` (Netflix, Disney+, HBO Max, and
 others) are the trademarks and copyrighted artwork of their respective owners.
-They are included **only** as recognizable buttons for the optional app-launcher
+They are included **only** as recognizable buttons for the optional app‑launcher
 panel and are **not** covered by the MIT license above. Their inclusion does not
 imply any affiliation with, sponsorship by, or endorsement from those companies.
 
 If you own one of these marks and would like it removed, please open an issue or
 contact us and we will take it down promptly. If you'd rather not ship them at
-all, you can delete the files in `icons/` (or the whole app-launcher panel) with
+all, you can delete the files in `icons/` (or the whole app‑launcher panel) with
 no effect on the treadmill or racing features.
 
 ---
