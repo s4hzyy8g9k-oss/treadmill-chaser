@@ -165,8 +165,8 @@ Then open **`http://<server-ip>:8099/`** in any browser. That's the dashboard.
 
 Back on the console's developer screen from Step 1, set its browser (or a kiosk
 launcher) to open `http://<server-ip>:8099/` and stay awake/fullscreen. On my
-build I use **Fully Kiosk Browser** for this — its paid *Plus* license (a small
-one‑time per‑device fee) is the one thing I bought for the project, and it's what
+build I use **Fully Kiosk Browser** for this — its paid *Plus* license (a
+one‑time ~$11.65 per‑device fee) is the one thing I bought for the project, and it's what
 locks the dashboard to a single, always‑on fullscreen page on the console. Any
 Android kiosk launcher works, though, and so does a browser pinned in fullscreen.
 Because it's one lightweight local page, it loads instantly and has nothing to
