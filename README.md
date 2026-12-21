@@ -16,8 +16,8 @@ No cloud. No account. Everything runs on your LAN.
 > complete start‑to‑finish how‑to, including reaching the console's developer
 > screen and feeding telemetry. The quick `git clone` below is the short version.
 >
-> 🎥 **Demo video:** [▶ Watch the 1‑minute story](docs/media/treadmill-story.mp4) —
-> the slow‑reboot problem and the local dashboard/race fix, in about a minute.
+> 🎥 **Demo video:** [▶ Watch on YouTube](https://youtube.com/shorts/LnVs-fnDlpY) —
+> the slow‑reboot problem and the local dashboard/race fix.
 
 <p align="center"><img src="logo.svg" width="96" alt="Treadmill Chaser"></p>
 
