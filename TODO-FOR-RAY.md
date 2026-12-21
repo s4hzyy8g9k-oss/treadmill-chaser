@@ -28,17 +28,18 @@ This folder is a **prepared, scrubbed public copy**. Your private working setup 
 
 ## Please review — judgment calls I couldn't make for you
 
-4. **Third‑party art / trademarks.** The scrub removed *personal* branding, but
-   some bundled art depicts recognizable third‑party trademarks. Decide what you
-   want to keep, replace, or drop before publishing under the Directive name:
-   - Avatars: `flash` (resembles a well‑known comic character), `audi_s5`,
-     `mercedes_gle`, `sports_car` (car‑brand likenesses). The animal/figure
-     avatars (cat, dragonfly, greyhound, ostrich, bee, falcon, turtle, stallion,
-     running figures, etc.) are generic and fine.
-   - `icons/` holds streaming‑service logos (Netflix, Disney+, HBO Max, …) used by
-     the app‑launcher panel. These are the companies' trademarks. Common in hobby
-     dashboards, but it's your call for an MIT repo with your name on it. Safe
-     options: keep them, swap for generic glyphs, or remove the launcher panel.
+4. **Third‑party art / trademarks.** _Mostly handled — one thing left to confirm._
+   - **Done:** removed the `flash` avatar (comic‑character likeness) and the
+     car‑brand avatars (`audi_s5`, `mercedes_gle`, `sports_car`). 13 generic
+     animal/figure avatars remain (cat, dragonfly, greyhound, ostrich, bee,
+     falcon, turtle, stallion, running figures, bodybuilder, winged shoe).
+   - **Done:** the `icons/` streaming logos (Netflix, Disney+, HBO Max, …) are
+     kept, with a **trademark disclaimer + remove‑on‑request note** added to the
+     README (under "License → Third‑party trademarks"), and the MIT grant is now
+     scoped to the source code only. This mirrors how icon‑library repos handle it.
+   - **Your call left:** if you'd rather not ship the streaming logos at all under
+     the Directive name, delete the files in `icons/` (or drop the app‑launcher
+     panel) — no effect on the treadmill or racing features. Otherwise nothing to do.
 
 5. **Demo database.** No database ships (it's git‑ignored and regenerates on
    first run). If you want visitors to see a populated history immediately,

@@ -159,7 +159,21 @@ logo.svg              # placeholder brand mark — swap for your own
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+The MIT license (see [LICENSE](LICENSE)) covers the **source code** of this
+project only.
+
+### Third-party trademarks
+
+The streaming-service logos under `icons/` (Netflix, Disney+, HBO Max, and
+others) are the trademarks and copyrighted artwork of their respective owners.
+They are included **only** as recognizable buttons for the optional app-launcher
+panel and are **not** covered by the MIT license above. Their inclusion does not
+imply any affiliation with, sponsorship by, or endorsement from those companies.
+
+If you own one of these marks and would like it removed, please open an issue or
+contact us and we will take it down promptly. If you'd rather not ship them at
+all, you can delete the files in `icons/` (or the whole app-launcher panel) with
+no effect on the treadmill or racing features.
 
 ---
 

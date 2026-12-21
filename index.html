@@ -1054,18 +1054,17 @@ const AVATAR_COLOR = {
   running_man:"#2563EB", fit_woman:"#D6246E", winged_shoe:"#F59E0B",
   peregrine_falcon:"#3E4C7A", greyhound:"#E2561B", stallion:"#E0312E",
   ostrich:"#E5317C", bumblebee:"#F5B301", fighter_jet:"#7C8794", turtle:"#3F7D3A",
-  flash:"#FACC15", sports_car:"#E01F26", audi_s5:"#6B7280", mercedes_gle:"#454E66",
   bodybuilder:"#2E3A5E", cat:"#F97316", dragonfly:"#14B8A6"
 };
 function avatarColor(id){ return AVATAR_COLOR[id] || "#888"; }
 function chaserColors(){ return (CHASE.pacers||[]).map(p=>avatarColor(p.avatar)); }
 // Per-avatar size trim so every icon reads about the same on the track (art fills its 256px canvas
 // differently). Base puck art = 132% of the disc; <1 shrinks, >1 grows (may spill a touch past the disc).
-const AVATAR_SCALE = { peregrine_falcon:0.90, mercedes_gle:1.16, audi_s5:1.16, sports_car:1.12, fighter_jet:1.08, running_man:1.05 };
+const AVATAR_SCALE = { peregrine_falcon:0.90, fighter_jet:1.08, running_man:1.05 };
 function avatarScale(id){ return AVATAR_SCALE[id] || 1; }
 function puckImgStyle(id){ const p=Math.round(132*avatarScale(id)); return 'width:'+p+'%;height:'+p+'%'; }
 // Avatars that read as near-monochrome (navy / gray). Rule: at most ONE of these on the track at once.
-const MONO = new Set(["peregrine_falcon","fighter_jet","audi_s5","mercedes_gle","bodybuilder"]);
+const MONO = new Set(["peregrine_falcon","fighter_jet","bodybuilder"]);
 function isMono(id){ return MONO.has(id); }
 let USERS=[], PACERS=[], RUNS_CACHE={}, TELE_CACHE={};
 async function fetchUserRuns(uid){
@@ -1104,7 +1103,7 @@ async function loadChaseData(){
   try{ USERS=await (await fetch("/api/users",{cache:"no-store"})).json(); }catch(e){ USERS=[]; }
   try{ PACERS=await (await fetch("/api/pacers",{cache:"no-store"})).json(); }catch(e){ PACERS=[]; } }
 // ---- Who's Running + avatar picker (left pill) ----
-const AVATARS=["running_man","fit_woman","winged_shoe","peregrine_falcon","greyhound","stallion","ostrich","bumblebee","fighter_jet","turtle","flash","sports_car","audi_s5","mercedes_gle","bodybuilder","cat","dragonfly"];
+const AVATARS=["running_man","fit_woman","winged_shoe","peregrine_falcon","greyhound","stallion","ostrich","bumblebee","fighter_jet","turtle","bodybuilder","cat","dragonfly"];
 function avatarSrc(id){ return "/assets/avatars/"+id+".png"; }
 function openRunner(){ renderRunner(); $("#runnerOv").hidden=false; }
 function closeRunner(){ $("#runnerOv").hidden=true; }
